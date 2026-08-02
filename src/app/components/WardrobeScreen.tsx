@@ -31,7 +31,9 @@ export function WardrobeScreen() {
   const [loading, setLoading]             = useState(true);
   const [showAddScreen, setShowAddScreen] = useState(false);
   const [editingItem, setEditingItem] = useState<WardrobeItem | null>(null);
-  const [collapsed, setCollapsed]         = useState<string[]>([]);
+  const [collapsed, setCollapsed]         = useState<string[]>(() =>
+    CATEGORY_META.map((cat) => cat.id),
+  );
   const [draggingId, setDraggingId]       = useState<string | null>(null);
   const [dropTargetId, setDropTargetId]   = useState<string | null>(null);
   const [movingId, setMovingId]           = useState<string | null>(null);
@@ -66,6 +68,12 @@ export function WardrobeScreen() {
   };
 
   useEffect(() => { fetchWardrobeItems(); }, [token]);
+
+  // Keep category sections closed whenever returning to the wardrobe list.
+  useEffect(() => {
+    if (showAddScreen || editingItem) return;
+    setCollapsed(CATEGORY_META.map((cat) => cat.id));
+  }, [showAddScreen, editingItem]);
 
   const moveItemToCategory = useCallback(async (itemId: string, categoryId: string) => {
     const item = items.find((i) => i.id === itemId);

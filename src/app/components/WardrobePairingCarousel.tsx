@@ -83,22 +83,18 @@ function outfitToCategoryMap(outfit: Outfit): Partial<Record<CategoryId, OutfitI
 function GarmentFrame({
   item,
   label,
-  compact = false,
   empty = false,
   bordered = true,
 }: {
   item?: OutfitItem | null;
   label: string;
-  compact?: boolean;
   empty?: boolean;
   bordered?: boolean;
 }) {
   return (
     <div
-      className="relative overflow-hidden w-full"
+      className="relative overflow-hidden w-full aspect-square"
       style={{
-        aspectRatio: compact ? undefined : "1 / 1",
-        minHeight: compact ? 77 : undefined,
         background: "var(--muted)",
         borderRadius: bordered ? 16 : 0,
         border: bordered
@@ -113,15 +109,11 @@ function GarmentFrame({
         <img
           src={item.image_url}
           alt={item.name}
-          className="h-full w-full object-cover"
+          className="absolute inset-0 h-full w-full object-cover"
           draggable={false}
-          style={{ minHeight: compact ? 77 : "100%" }}
         />
       ) : (
-        <div
-          className="flex h-full w-full flex-col items-center justify-center gap-1 px-3 text-center"
-          style={{ minHeight: compact ? 77 : "100%" }}
-        >
+        <div className="absolute inset-0 flex flex-col items-center justify-center gap-1 px-3 text-center">
           <p
             className="text-[0.65rem] uppercase tracking-[0.08em]"
             style={{ color: "var(--muted-foreground)", fontFamily: "var(--font-body)", fontWeight: 600 }}
@@ -161,7 +153,6 @@ function CategorySwipeBox({
   locked = false,
   onToggleLock,
   className = "",
-  compact = false,
 }: {
   label: string | ((item: OutfitItem | null) => string);
   items: OutfitItem[];
@@ -170,7 +161,6 @@ function CategorySwipeBox({
   locked?: boolean;
   onToggleLock?: () => void;
   className?: string;
-  compact?: boolean;
 }) {
   const SHORT_TAP_MS = 220;
   const itemsKey = items.map((item) => item.id).join(",");
@@ -277,7 +267,6 @@ function CategorySwipeBox({
               <GarmentFrame
                 item={item}
                 label={resolveLabel(item)}
-                compact={compact}
                 bordered={false}
               />
             </div>
@@ -509,6 +498,71 @@ export function WardrobePairingCarousel({
     // Merge tops + dresses into one swipe lane (dresses follow tops).
     return [...groups.tops, ...groups.dresses];
   }, [groups.tops, groups.dresses]);
+
+  // Always suggest one piece per category that has items (wardrobe browse mode).
+  useEffect(() => {
+    if (outfitMode) return;
+
+    setSelected((prev) => {
+      const next: Partial<Record<CategoryId, OutfitItem | null>> = { ...prev };
+      let changed = false;
+
+      const ensurePick = (id: CategoryId) => {
+        const list = wardrobeGroups[id];
+        if (list.length === 0) {
+          if (next[id]) {
+            next[id] = null;
+            changed = true;
+          }
+          return;
+        }
+        const current = next[id];
+        if (current && list.some((item) => item.id === current.id)) return;
+        if (locked[id] && current) return;
+        next[id] = list[0];
+        changed = true;
+      };
+
+      for (const def of CATEGORY_DEFS) {
+        if (def.id === "tops" || def.id === "dresses") continue;
+        ensurePick(def.id);
+      }
+
+      // One upper-body suggestion: prefer a top, otherwise a dress.
+      const topList = wardrobeGroups.tops;
+      const dressList = wardrobeGroups.dresses;
+      const currentUpper = next.dresses ?? next.tops;
+      const upperStillValid =
+        (next.tops && topList.some((item) => item.id === next.tops!.id)) ||
+        (next.dresses && dressList.some((item) => item.id === next.dresses!.id));
+
+      if (!upperStillValid || !currentUpper) {
+        const topLocked = Boolean(locked.tops && next.tops);
+        const dressLocked = Boolean(locked.dresses && next.dresses);
+        if (!topLocked && !dressLocked) {
+          if (topList.length > 0) {
+            next.tops = topList[0];
+            next.dresses = null;
+            changed = true;
+          } else if (dressList.length > 0) {
+            next.dresses = dressList[0];
+            next.tops = null;
+            changed = true;
+          } else if (next.tops || next.dresses) {
+            next.tops = null;
+            next.dresses = null;
+            changed = true;
+          }
+        }
+      } else if (next.tops && next.dresses) {
+        // Keep a single upper-body pick in the merged lane.
+        next.dresses = null;
+        changed = true;
+      }
+
+      return changed ? next : prev;
+    });
+  }, [outfitMode, wardrobeGroups, locked]);
 
   const selectedItems = useMemo(() => {
     const picks: OutfitItem[] = [];
@@ -831,7 +885,6 @@ export function WardrobePairingCarousel({
                 onSelect={(item) => handleSelect("shoes", item)}
                 locked={Boolean(locked.shoes)}
                 onToggleLock={() => handleToggleLock("shoes")}
-                compact
               />
             </div>
           )}
@@ -855,7 +908,6 @@ export function WardrobePairingCarousel({
                 onSelect={(item) => handleSelect("accessories", item)}
                 locked={Boolean(locked.accessories)}
                 onToggleLock={() => handleToggleLock("accessories")}
-                compact
               />
               <CategorySwipeBox
                 key={`bags-${outfitMode ? outfitSetKey : "wardrobe"}`}
@@ -865,7 +917,6 @@ export function WardrobePairingCarousel({
                 onSelect={(item) => handleSelect("bags", item)}
                 locked={Boolean(locked.bags)}
                 onToggleLock={() => handleToggleLock("bags")}
-                compact
               />
             </div>
           )}
