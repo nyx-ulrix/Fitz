@@ -109,7 +109,7 @@ function GarmentFrame({
         <img
           src={item.image_url}
           alt={item.name}
-          className="absolute inset-0 h-full w-full object-cover"
+          className="absolute inset-0 h-full w-full object-contain"
           draggable={false}
         />
       ) : (
@@ -376,7 +376,7 @@ function CategorySwipeBox({
                         )}
                         <div style={{ aspectRatio: "1 / 1" }}>
                           {item.image_url ? (
-                            <img src={item.image_url} alt={item.name} className="w-full h-full object-cover" />
+                            <img src={item.image_url} alt={item.name} className="w-full h-full object-contain" />
                           ) : (
                             <div
                               className="w-full h-full flex items-center justify-center text-xs px-2 text-center"

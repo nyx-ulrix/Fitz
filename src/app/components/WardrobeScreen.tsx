@@ -356,7 +356,7 @@ export function WardrobeScreen() {
                               </div>
                               <div style={{ height: 100, background: "var(--muted)" }}>
                                 {item.img
-                                  ? <img src={item.img} alt={item.name} className="w-full h-full object-cover pointer-events-none" draggable={false} />
+                                  ? <img src={item.img} alt={item.name} className="w-full h-full object-contain pointer-events-none" draggable={false} />
                                   : <div className="w-full h-full flex items-center justify-center pointer-events-none" style={{ fontSize: "2rem" }}>{cat.emoji}</div>}
                               </div>
                               <div className="px-2 py-2 pointer-events-none">
