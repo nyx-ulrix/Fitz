@@ -6,6 +6,11 @@ import {
   HAS_AGNES_API_KEY,
 } from "../lib/env.js";
 import {
+  agnesUnavailableResponse,
+  isAgnesTransportFailure,
+  markAgnesUnavailable,
+} from "../lib/agnesHealth.js";
+import {
   estimateDataUrlBytes,
   findImageInValue,
   getAssistantText,
@@ -285,7 +290,12 @@ Return only the final image-generation prompt.`,
 export async function tryOnRoute(c: Context) {
   try {
     if (!HAS_AGNES_API_KEY) {
-      return c.json({ error: "Agnes API key is not configured" }, 500);
+      return c.json(
+        agnesUnavailableResponse(
+          "Agnes AI is not configured. Try it on cannot run until AGNES_API_KEY is set.",
+        ),
+        503,
+      );
     }
 
     const body: unknown = await c.req.json();
@@ -344,6 +354,12 @@ export async function tryOnRoute(c: Context) {
     const result = await runSingleOutfitTryOn(personImage, garments, outfitName);
     return c.json(result);
   } catch (error: unknown) {
+    if (isAgnesTransportFailure(error)) {
+      markAgnesUnavailable(
+        error instanceof Error ? error.message : undefined,
+      );
+      return c.json(agnesUnavailableResponse(), 503);
+    }
     return c.json(
       {
         error: "Could not generate the virtual try-on",

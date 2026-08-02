@@ -418,6 +418,8 @@ interface WardrobePairingCarouselProps {
   }) => Promise<void> | void;
   onMaybeNot: () => void;
   onSelectionChange?: (items: OutfitItem[]) => void;
+  /** When true, Dress me / Try it on explain Agnes AI is down. */
+  agnesUnavailable?: boolean;
 }
 
 export function WardrobePairingCarousel({
@@ -429,6 +431,7 @@ export function WardrobePairingCarousel({
   onDressMe,
   onMaybeNot,
   onSelectionChange,
+  agnesUnavailable = false,
 }: WardrobePairingCarouselProps) {
   const { photoDataUrl } = useApp();
   const wardrobeGroups = useMemo(() => groupByCategory(items), [items]);
@@ -724,6 +727,12 @@ export function WardrobePairingCarousel({
   };
 
   const handleTryOn = async () => {
+    if (agnesUnavailable) {
+      setTryOnError(
+        "Try it on is unavailable because Agnes AI is down. Please try again later.",
+      );
+      return;
+    }
     if (!photoDataUrl) {
       setTryOnError("Add a profile photo first to try clothes on.");
       return;
@@ -764,6 +773,10 @@ export function WardrobePairingCarousel({
   };
 
   const handleDressSubmit = async () => {
+    if (agnesUnavailable) {
+      setShowDressSheet(false);
+      return;
+    }
     const value = prompt.trim();
     await onDressMe({
       occasion: value || "Everyday",
@@ -928,9 +941,11 @@ export function WardrobePairingCarousel({
         )}
       </div>
 
-      {(tryOnError || generateError) && (
+      {(tryOnError || generateError || agnesUnavailable) && (
         <p className="mt-3 px-5 text-xs" style={{ color: "var(--accent)", fontFamily: "var(--font-body)" }}>
-          {tryOnError || generateError}
+          {tryOnError ||
+            generateError ||
+            "Dress me and Try it on need Agnes AI, which is currently down."}
         </p>
       )}
 
@@ -938,11 +953,11 @@ export function WardrobePairingCarousel({
         <button
           type="button"
           onClick={() => void handleTryOn()}
-          disabled={tryOnLoading || generating}
+          disabled={tryOnLoading || generating || agnesUnavailable}
           className="flex-1 py-3.5 rounded-2xl flex items-center justify-center gap-2 transition-all active:scale-[0.98]"
           style={{
-            background: tryOnLoading ? "var(--muted)" : "var(--primary)",
-            color: tryOnLoading ? "var(--muted-foreground)" : "var(--primary-foreground)",
+            background: tryOnLoading || agnesUnavailable ? "var(--muted)" : "var(--primary)",
+            color: tryOnLoading || agnesUnavailable ? "var(--muted-foreground)" : "var(--primary-foreground)",
             fontFamily: "var(--font-body)",
             fontWeight: 700,
             border: "1.5px solid var(--border)",
@@ -965,24 +980,25 @@ export function WardrobePairingCarousel({
           type="button"
           onClick={() => {
             if (outfitMode) handleMaybeNot();
+            else if (agnesUnavailable) return;
             else setShowDressSheet(true);
           }}
-          disabled={generating}
+          disabled={generating || (!outfitMode && agnesUnavailable)}
           className="flex-1 py-3.5 rounded-2xl flex items-center justify-center gap-2 transition-all active:scale-[0.98]"
           style={{
-            background: generating
+            background: generating || (!outfitMode && agnesUnavailable)
               ? "var(--muted)"
               : outfitMode
                 ? "var(--card)"
                 : "linear-gradient(135deg, var(--accent) 0%, var(--secondary) 100%)",
-            color: generating
+            color: generating || (!outfitMode && agnesUnavailable)
               ? "var(--muted-foreground)"
               : outfitMode
                 ? "var(--foreground)"
                 : "white",
             fontFamily: "var(--font-body)",
             fontWeight: 700,
-            boxShadow: generating || outfitMode ? "none" : "0 6px 20px rgba(220,104,131,0.35)",
+            boxShadow: generating || outfitMode || agnesUnavailable ? "none" : "0 6px 20px rgba(220,104,131,0.35)",
             border: outfitMode ? "1.5px solid var(--border)" : "none",
           }}
         >

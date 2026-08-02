@@ -179,6 +179,30 @@ export function fetchWardrobe(token: string) {
   );
 }
 
+export type AgnesStatus = {
+  available: boolean;
+  configured: boolean;
+  provider: "Agnes AI";
+  code: "ok" | "not_configured" | "unreachable" | "unavailable" | "auth";
+  message: string;
+  checkedAt: string;
+};
+
+/** Probes Agnes AI. Returns status even when the API responds 503. */
+export async function fetchAgnesStatus(force = false): Promise<AgnesStatus> {
+  const suffix = force ? "?force=1" : "";
+  const response = await fetch(`${API_BASE}/api/agnes-status${suffix}`, {
+    cache: "no-store",
+  });
+  const { data, rawText } = await readResponsePayload(response);
+  if (data && typeof data === "object") {
+    return data as AgnesStatus;
+  }
+  throw new Error(
+    httpErrorMessage(response, rawText, "Could not check Agnes AI status"),
+  );
+}
+
 export function buildWeatherContext(weather: WeatherData) {
   return [
     weather.description,

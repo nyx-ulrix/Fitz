@@ -6,6 +6,7 @@ import { outfitRoute } from "./routes/outfit.js";
 import { tryOnRoute } from "./routes/try-on.js";
 import { wardrobeRoute } from "./routes/wardrobe.js";
 import { classifyGarmentRoute } from "./routes/classify-garment.js";
+import { agnesStatusRoute } from "./routes/agnes-status.js";
 
 export function createApp() {
   const app = new Hono();
@@ -20,6 +21,7 @@ export function createApp() {
   );
 
   app.get("/api/health", (c) => c.json({ status: "ok" }));
+  app.get("/api/agnes-status", agnesStatusRoute);
   app.get("/api/weather", weatherRoute);
   app.post("/api/analyze-image", analyzeImageRoute);
   app.post("/api/outfit", outfitRoute);

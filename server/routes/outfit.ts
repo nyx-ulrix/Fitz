@@ -5,6 +5,11 @@ import {
   AGNES_ENDPOINT,
   HAS_AGNES_API_KEY,
 } from "../lib/env.js";
+import {
+  agnesUnavailableResponse,
+  isAgnesTransportFailure,
+  markAgnesUnavailable,
+} from "../lib/agnesHealth.js";
 import { requireAuthUserId } from "../lib/requestAuth.js";
 import { getUserWardrobeItems } from "../lib/userWardrobe.js";
 import {
@@ -72,6 +77,11 @@ async function askAgnesForOutfits(prompt: string) {
     }
 
     return parseJsonResponse(rawText);
+  } catch (error: unknown) {
+    if (isAgnesTransportFailure(error)) {
+      markAgnesUnavailable();
+    }
+    throw error;
   } finally {
     clearTimeout(timer);
   }
@@ -255,10 +265,11 @@ export async function outfitRoute(c: Context) {
     if (!HAS_AGNES_API_KEY) {
       return c.json(
         {
-          error: "Agnes API key is not configured",
-          details: "Set AGNES_API_KEY in .env and restart the API server.",
+          ...agnesUnavailableResponse(
+            "Agnes AI is not configured. Outfit generation cannot run until AGNES_API_KEY is set.",
+          ),
         },
-        500,
+        503,
       );
     }
 
@@ -529,6 +540,12 @@ Return this exact JSON structure:
       outfits: finalOutfits,
     });
   } catch (error: unknown) {
+    if (isAgnesTransportFailure(error)) {
+      markAgnesUnavailable(
+        error instanceof Error ? error.message : undefined,
+      );
+      return c.json(agnesUnavailableResponse(), 503);
+    }
     return c.json(
       {
         error: "Server error",
