@@ -169,12 +169,15 @@ function CategorySwipeBox({
   compact?: boolean;
 }) {
   const SHORT_TAP_MS = 220;
+  const itemsKey = items.map((item) => item.id).join(",");
   const [emblaRef, emblaApi] = useEmblaCarousel({
     align: "center",
+    axis: "x",
     loop: items.length > 1 && !locked,
     skipSnaps: false,
     containScroll: "trimSnaps",
     watchDrag: !locked,
+    dragFree: false,
   });
   const [showPicker, setShowPicker] = useState(false);
   const pointerStart = useRef<{ x: number; y: number; t: number } | null>(null);
@@ -199,12 +202,14 @@ function CategorySwipeBox({
     if (!emblaApi) return;
     emblaApi.reInit({
       align: "center",
+      axis: "x",
       loop: items.length > 1 && !locked,
       skipSnaps: false,
       containScroll: "trimSnaps",
       watchDrag: !locked,
+      dragFree: false,
     });
-  }, [emblaApi, locked, items.length]);
+  }, [emblaApi, locked, itemsKey, items.length]);
 
   useEffect(() => {
     if (!emblaApi || items.length === 0) return;
@@ -213,7 +218,7 @@ function CategorySwipeBox({
       const idx = items.findIndex((item) => item.id === selectedId);
       if (idx >= 0) emblaApi.scrollTo(idx, true);
     }
-  }, [emblaApi, items, selectedId]);
+  }, [emblaApi, items, selectedId, itemsKey]);
 
   const openPickerIfShortTap = (clientX: number, clientY: number) => {
     const start = pointerStart.current;
@@ -249,8 +254,10 @@ function CategorySwipeBox({
           boxShadow: locked
             ? "0 0 0 1px rgba(220,104,131,0.2), 0 8px 24px rgba(12,5,6,0.08)"
             : "0 8px 24px rgba(12,5,6,0.08)",
+          touchAction: locked ? "none" : "pan-y",
         }}
         onPointerDown={(e) => {
+          e.stopPropagation();
           pointerStart.current = { x: e.clientX, y: e.clientY, t: performance.now() };
         }}
         onPointerUp={(e) => openPickerIfShortTap(e.clientX, e.clientY)}
@@ -258,7 +265,7 @@ function CategorySwipeBox({
           pointerStart.current = null;
         }}
       >
-        <div className="flex touch-pan-y">
+        <div className="flex">
           {items.map((item) => (
             <div key={item.id} className="min-w-0 flex-[0_0_100%]">
               <GarmentFrame item={item} label={label} compact={compact} bordered={false} />
@@ -436,8 +443,9 @@ export function WardrobePairingCarousel({
   const [tryOnImage, setTryOnImage] = useState<string | null>(null);
   const [tryOnPieces, setTryOnPieces] = useState<string[]>([]);
   const [tryOnNote, setTryOnNote] = useState<string | null>(null);
+  const [outfitIndex, setOutfitIndex] = useState(0);
 
-  /** Unique pieces per category across generated outfits (for independent swiping). */
+  /** Unique pieces per category across generated outfits — swipe only inside that category box. */
   const outfitGroups = useMemo(() => {
     const grouped: Record<CategoryId, OutfitItem[]> = {
       tops: [],
@@ -472,6 +480,7 @@ export function WardrobePairingCarousel({
       const lockedItem = locked[def.id] ? selected[def.id] : null;
       if (lockedItem && !seen[def.id].has(lockedItem.id)) {
         grouped[def.id].unshift(lockedItem);
+        seen[def.id].add(lockedItem.id);
       }
     }
 
@@ -503,7 +512,6 @@ export function WardrobePairingCarousel({
     onSelectionChange?.(selectedItems);
   }, [selectedItems, onSelectionChange]);
 
-  // When new outfits arrive, seed each category to the first look (keep locks).
   const outfitSetKey = useMemo(
     () =>
       outfits
@@ -511,22 +519,35 @@ export function WardrobePairingCarousel({
         .join("|"),
     [outfits],
   );
+
   const lockedRef = useRef(locked);
   lockedRef.current = locked;
+
+  const applyLook = useCallback(
+    (index: number) => {
+      const outfit = outfits[index];
+      if (!outfit) return;
+      setOutfitIndex(index);
+      const slots = outfitToCategoryMap(outfit);
+      setSelected((prev) => {
+        const next: Partial<Record<CategoryId, OutfitItem | null>> = { ...prev };
+        for (const def of CATEGORY_DEFS) {
+          if (lockedRef.current[def.id] && prev[def.id]) continue;
+          next[def.id] = slots[def.id] ?? null;
+        }
+        return next;
+      });
+    },
+    [outfits],
+  );
 
   useEffect(() => {
     if (outfits.length === 0) return;
     setShowDressSheet(false);
-    const first = outfitToCategoryMap(outfits[0]);
-    setSelected((prev) => {
-      const next: Partial<Record<CategoryId, OutfitItem | null>> = { ...prev };
-      for (const def of CATEGORY_DEFS) {
-        if (lockedRef.current[def.id] && prev[def.id]) continue;
-        if (first[def.id]) next[def.id] = first[def.id];
-      }
-      return next;
-    });
-  }, [outfitSetKey, outfits]);
+    applyLook(0);
+    // Seed only when the generated set changes.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [outfitSetKey]);
 
   const handleSelect = useCallback((categoryId: CategoryId, item: OutfitItem | null) => {
     setSelected((prev) => {
@@ -550,7 +571,7 @@ export function WardrobePairingCarousel({
   }, [locked, selected]);
 
   const handleMaybeNot = () => {
-    // Keep current selected pieces on the homepage grid; only exit dress-me mode.
+    // Keep current per-category picks on the homepage grid.
     onMaybeNot();
   };
 
@@ -573,7 +594,9 @@ export function WardrobePairingCarousel({
       const pieces = selectedItems.map((item) => item.name);
       const data = await generateTryOn({
         personImage: photoDataUrl,
-        outfitName: outfitMode ? "Styled look" : "Mix & match look",
+        outfitName: outfitMode
+          ? outfits[outfitIndex]?.name ?? "Styled look"
+          : "Mix & match look",
         garments: selectedItems.map((item) => ({
           name: item.name,
           imageUrl: item.image_url,
@@ -635,7 +658,7 @@ export function WardrobePairingCarousel({
           </h2>
           <p className="text-xs mt-0.5" style={{ color: "var(--muted-foreground)", fontFamily: "var(--font-body)" }}>
             {outfitMode
-              ? "Swipe each category to mix pieces across looks"
+              ? "Swipe a category box to mix pieces · tap a look to apply the full set"
               : "Lock pieces you must wear, then dress me"}
           </p>
         </div>
@@ -654,10 +677,37 @@ export function WardrobePairingCarousel({
         )}
       </div>
 
+      {outfitMode && outfits.length > 1 && (
+        <div className="px-5 mb-3 flex gap-2 overflow-x-auto" style={{ scrollbarWidth: "none" }}>
+          {outfits.map((outfit, i) => {
+            const active = outfitIndex === i;
+            return (
+              <button
+                key={`${outfit.name ?? "look"}-${i}`}
+                type="button"
+                onClick={() => applyLook(i)}
+                className="flex-shrink-0 px-3 py-1.5 rounded-full text-xs transition-all"
+                style={{
+                  background: active ? "var(--accent)" : "var(--card)",
+                  color: active ? "white" : "var(--foreground)",
+                  border: `1.5px solid ${active ? "var(--accent)" : "var(--border)"}`,
+                  fontFamily: "var(--font-body)",
+                  fontWeight: 600,
+                }}
+              >
+                Look {i + 1}
+                {outfit.name ? ` · ${outfit.name}` : ""}
+              </button>
+            );
+          })}
+        </div>
+      )}
+
       <div className="w-full px-5">
         <div className="grid grid-cols-[1fr_0.72fr] gap-2 items-stretch">
           <div className="flex flex-col gap-2 min-w-0">
             <CategorySwipeBox
+              key={`tops-${outfitMode ? outfitSetKey : "wardrobe"}`}
               label="Tops"
               items={groups.tops}
               selectedId={selected.tops?.id ?? null}
@@ -666,6 +716,7 @@ export function WardrobePairingCarousel({
               onToggleLock={() => handleToggleLock("tops")}
             />
             <CategorySwipeBox
+              key={`bottoms-${outfitMode ? outfitSetKey : "wardrobe"}`}
               label="Bottoms"
               items={groups.bottoms}
               selectedId={selected.bottoms?.id ?? null}
@@ -680,7 +731,7 @@ export function WardrobePairingCarousel({
               : [{ id: "accessories" as const, label: "Accessories" }]
             ).map((def) => (
               <CategorySwipeBox
-                key={def.id}
+                key={`${def.id}-${outfitMode ? outfitSetKey : "wardrobe"}`}
                 label={def.label}
                 items={groups[def.id]}
                 selectedId={selected[def.id]?.id ?? null}
@@ -695,6 +746,7 @@ export function WardrobePairingCarousel({
         </div>
         <div className="mt-2">
           <CategorySwipeBox
+            key={`shoes-${outfitMode ? outfitSetKey : "wardrobe"}`}
             label="Shoes"
             items={groups.shoes}
             selectedId={selected.shoes?.id ?? null}
@@ -704,6 +756,11 @@ export function WardrobePairingCarousel({
             compact
           />
         </div>
+        {outfitMode && outfits[outfitIndex]?.styleNotes && (
+          <p className="mt-3 text-center text-xs" style={{ color: "var(--muted-foreground)", fontFamily: "var(--font-body)" }}>
+            {outfits[outfitIndex]?.styleNotes}
+          </p>
+        )}
       </div>
 
       {(tryOnError || generateError) && (
@@ -876,7 +933,7 @@ export function WardrobePairingCarousel({
       <OutfitTryOnSheet
         open={Boolean(tryOnImage)}
         imageUrl={tryOnImage}
-        outfitName="Mix & match look"
+        outfitName={outfitMode ? outfits[outfitIndex]?.name ?? "Styled look" : "Mix & match look"}
         pieces={tryOnPieces}
         note={tryOnNote}
         onClose={() => {
