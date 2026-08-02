@@ -61,23 +61,12 @@ export function outfitToDisplay(
   const owned = [...(outfit.ownedItems ?? [])].sort(
     (a, b) => garmentSortOrder(a) - garmentSortOrder(b),
   );
-  const shop = [...(outfit.shopItems ?? [])].sort(
-    (a, b) => garmentSortOrder(a) - garmentSortOrder(b),
-  );
-  const garmentItems: DisplayGarment[] = [
-    ...owned.map((item) => ({
-      name: item.name,
-      img: item.image_url,
-      owned: true,
-      category: item.category,
-    })),
-    ...shop.map((item) => ({
-      name: item.name,
-      img: item.image_url,
-      owned: false,
-      category: item.category,
-    })),
-  ];
+  const garmentItems: DisplayGarment[] = owned.map((item) => ({
+    name: item.name,
+    img: item.image_url,
+    owned: true,
+    category: item.category,
+  }));
   return {
     id: index,
     name: outfit.name ?? `Outfit ${index + 1}`,
@@ -85,7 +74,7 @@ export function outfitToDisplay(
     img: tryOnImage ?? garmentItems[0]?.img ?? "",
     items: garmentItems.map((item) => item.name),
     garmentItems,
-    shopCount: shop.length,
+    shopCount: 0,
     score: fitScoreFromLabels(outfit.occasionFit, outfit.weatherFit),
     reason: outfit.reason,
     raw: outfit,

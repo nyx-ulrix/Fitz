@@ -16,8 +16,6 @@ type GenerateOptions = {
   occasion: string;
   stylePreference: string;
   mustWearItem?: string;
-  shopTheLook?: boolean;
-  budget?: number;
 };
 
 export function useOutfitGeneration() {
@@ -31,9 +29,6 @@ export function useOutfitGeneration() {
   const [outfits, setOutfits] = useState<Outfit[]>([]);
   const [generating, setGenerating] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [shoppingSkippedReason, setShoppingSkippedReason] = useState<
-    string | null
-  >(null);
   const [selectedOutfitIndex, setSelectedOutfitIndex] = useState<number | null>(
     null,
   );
@@ -70,11 +65,8 @@ export function useOutfitGeneration() {
         stylePreference: options.stylePreference,
         mustWearItem: options.mustWearItem,
         appearanceAnalysis: appearanceAnalysis as AppearanceAnalysis | null,
-        shopTheLook: options.shopTheLook ?? false,
-        budget: options.budget ?? 0,
       });
       setOutfits(result.outfits ?? []);
-      setShoppingSkippedReason(result.shoppingSkippedReason ?? null);
     } catch (err: unknown) {
       setError(
         err instanceof Error ? err.message : "Could not generate outfits",
@@ -154,11 +146,17 @@ export function useOutfitGeneration() {
     setTryOnNote(null);
   };
 
+  const clearOutfits = () => {
+    setOutfits([]);
+    setSelectedOutfitIndex(null);
+    setError(null);
+    clearTryOn();
+  };
+
   return {
     outfits,
     generating,
     error,
-    shoppingSkippedReason,
     selectedOutfitIndex,
     tryOnImage,
     tryOnOutfitName,
@@ -169,6 +167,7 @@ export function useOutfitGeneration() {
     selectOutfit,
     visualizeSelectedOutfit,
     clearTryOn,
+    clearOutfits,
     setError,
     hasPhoto: Boolean(photoDataUrl),
     hasAnalysis: Boolean(appearanceAnalysis),

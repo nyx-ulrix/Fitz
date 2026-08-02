@@ -350,7 +350,7 @@ export function EditItemScreen({
             disabled={!canSave || saving || deleting}
             className="w-full py-4 rounded-full text-sm"
             style={{
-              background: canSave && !saving ? "linear-gradient(135deg, var(--accent), #7e5fbf)" : "var(--muted)",
+              background: canSave && !saving ? "linear-gradient(135deg, var(--accent), var(--secondary))" : "var(--muted)",
               color: canSave && !saving ? "white" : "var(--muted-foreground)",
               fontFamily: "var(--font-body)",
               fontWeight: 700,

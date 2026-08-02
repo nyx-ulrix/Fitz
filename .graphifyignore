@@ -1,0 +1,7 @@
+**/*.md
+**/*.txt
+guidelines/
+src/imports/
+README.md
+ATTRIBUTIONS.md
+index.html

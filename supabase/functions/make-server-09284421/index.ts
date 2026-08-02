@@ -101,16 +101,12 @@ app.post("/auth/bootstrap", async (c) => {
       (typeof metadata.name === "string" && metadata.name) ||
       user.email?.split("@")[0] ||
       "User";
-    const photoUrl =
-      (typeof metadata.avatar_url === "string" && metadata.avatar_url) ||
-      (typeof metadata.picture === "string" && metadata.picture) ||
-      null;
 
     const profile = {
       id: user.id,
       name,
       email: user.email,
-      photoUrl,
+      photoUrl: null,
       undertone: null,
       season: null,
       skinTone: null,
@@ -386,45 +382,6 @@ app.put("/jams/:id", async (c) => {
     return c.json({ jam: updated });
   } catch (err) {
     console.log("Update jam error:", err);
-    return c.json({ error: String(err) }, 500);
-  }
-});
-
-app.get("/cart", async (c) => {
-  try {
-    const user = await getUser(c.req.header("Authorization") ?? null);
-    if (!user) return c.json({ error: "Unauthorized" }, 401);
-    return c.json({
-      cart: (await kv.get(`cart:${user.id}`)) ?? { items: [] },
-    });
-  } catch (err) {
-    console.log("Get cart error:", err);
-    return c.json({ error: String(err) }, 500);
-  }
-});
-
-app.put("/cart", async (c) => {
-  try {
-    const user = await getUser(c.req.header("Authorization") ?? null);
-    if (!user) return c.json({ error: "Unauthorized" }, 401);
-    const { items } = await c.req.json();
-    const cart = { items, updatedAt: new Date().toISOString() };
-    await kv.set(`cart:${user.id}`, cart);
-    return c.json({ cart });
-  } catch (err) {
-    console.log("Update cart error:", err);
-    return c.json({ error: String(err) }, 500);
-  }
-});
-
-app.delete("/cart", async (c) => {
-  try {
-    const user = await getUser(c.req.header("Authorization") ?? null);
-    if (!user) return c.json({ error: "Unauthorized" }, 401);
-    await kv.set(`cart:${user.id}`, { items: [] });
-    return c.json({ success: true });
-  } catch (err) {
-    console.log("Clear cart error:", err);
     return c.json({ error: String(err) }, 500);
   }
 });

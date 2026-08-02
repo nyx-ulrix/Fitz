@@ -42,7 +42,7 @@ const ANALYSIS_STEPS = [
 ];
 
 export function OnboardingScreen({ onComplete }: OnboardingScreenProps) {
-  const { signIn, signInWithGoogle, refreshProfile } = useAuth();
+  const { signIn, refreshProfile } = useAuth();
   const { setPhotoDataUrl, setAppearanceAnalysis } = useApp();
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [step, setStep]           = useState<Step>("welcome");
@@ -75,20 +75,6 @@ export function OnboardingScreen({ onComplete }: OnboardingScreenProps) {
       setProfile((p) => ({ ...p, photoUrl: dataUrl }));
     } catch {
       setAnalysisError("Could not read the image.");
-    }
-  };
-
-  const handleGoogleSignIn = async () => {
-    if (submitting) return;
-    setSubmitting(true);
-    setAuthError("");
-    try {
-      await signInWithGoogle();
-    } catch (err: unknown) {
-      setAuthError(
-        err instanceof Error ? err.message : "Google sign-in failed. Please try again.",
-      );
-      setSubmitting(false);
     }
   };
 
@@ -185,36 +171,52 @@ export function OnboardingScreen({ onComplete }: OnboardingScreenProps) {
           <motion.div key="welcome" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
             className="flex flex-col flex-1" style={{ minHeight: "100dvh" }}
           >
-            {/* Hero */}
-            <div className="relative flex-1" style={{ minHeight: 420 }}>
-              <img
-                src="https://images.unsplash.com/photo-1616639943825-e0fbad20a3d3?w=800&h=1000&fit=crop&auto=format"
-                alt="Fashion" className="w-full h-full object-cover absolute inset-0"
-              />
-              <div className="absolute inset-0" style={{ background: "linear-gradient(to bottom, rgba(75,59,97,0.15) 0%, rgba(75,59,97,0.7) 65%, var(--background) 100%)" }} />
-              <div className="absolute bottom-0 left-0 right-0 px-6 pb-8">
-                <motion.div initial={{ y: 20, opacity: 0 }} animate={{ y: 0, opacity: 1 }} transition={{ delay: 0.3 }}>
-                  <span className="text-xs px-3 py-1 rounded-full" style={{ background: "var(--accent)", color: "white", fontFamily: "var(--font-body)", fontWeight: 600 }}>
-                    AI-Powered Styling
-                  </span>
-                  <h1 className="mt-3" style={{ fontFamily: "var(--font-display)", fontSize: "2.2rem", fontWeight: 700, color: "white", lineHeight: 1.15 }}>
-                    Your wardrobe,<br />
-                    <span style={{ color: "var(--secondary)" }}>reimagined.</span>
-                  </h1>
-                  <p className="mt-3 text-sm" style={{ color: "rgba(255,255,255,0.8)", fontFamily: "var(--font-body)", lineHeight: 1.6 }}>
-                    Upload a photo of yourself. We'll analyse your unique colour tones and body shape to build your personal style profile.
-                  </p>
-                </motion.div>
-              </div>
+            <div
+              className="relative flex-1 flex flex-col justify-end px-6 pb-8 pt-16"
+              style={{
+                minHeight: 420,
+                background: "radial-gradient(ellipse at 20% 10%, var(--primary) 0%, transparent 55%), radial-gradient(ellipse at 90% 30%, var(--secondary) 0%, transparent 45%), linear-gradient(165deg, #fff8f9 0%, var(--background) 55%, #f3e6e9 100%)",
+              }}
+            >
+              <motion.div initial={{ y: 20, opacity: 0 }} animate={{ y: 0, opacity: 1 }} transition={{ delay: 0.2 }}>
+                <p
+                  style={{
+                    fontFamily: "var(--font-display)",
+                    fontSize: "3.2rem",
+                    fontWeight: 700,
+                    color: "var(--text)",
+                    lineHeight: 0.95,
+                    letterSpacing: "-0.02em",
+                  }}
+                >
+                  Fitz
+                </p>
+                <h1
+                  className="mt-5"
+                  style={{
+                    fontFamily: "var(--font-display)",
+                    fontSize: "1.85rem",
+                    fontWeight: 700,
+                    color: "var(--text)",
+                    lineHeight: 1.2,
+                  }}
+                >
+                  Your wardrobe,<br />
+                  <span style={{ color: "var(--accent)" }}>reimagined.</span>
+                </h1>
+                <p className="mt-3 text-sm" style={{ color: "var(--muted-foreground)", fontFamily: "var(--font-body)", lineHeight: 1.6, maxWidth: 320 }}>
+                  Upload a photo of yourself. We'll analyse your colour tones and body shape to build your personal style profile.
+                </p>
+              </motion.div>
             </div>
 
             <div className="px-6 pb-10 pt-2">
               <motion.button
-                initial={{ y: 16, opacity: 0 }} animate={{ y: 0, opacity: 1 }} transition={{ delay: 0.5 }}
+                initial={{ y: 16, opacity: 0 }} animate={{ y: 0, opacity: 1 }} transition={{ delay: 0.4 }}
                 whileTap={{ scale: 0.97 }}
                 onClick={() => setStep("account")}
                 className="w-full py-4 rounded-2xl flex items-center justify-center gap-2 text-sm"
-                style={{ background: "linear-gradient(135deg, var(--accent), #7e5fbf)", color: "white", fontFamily: "var(--font-body)", fontWeight: 700, boxShadow: "0 6px 24px rgba(169,139,227,0.45)" }}
+                style={{ background: "linear-gradient(135deg, var(--accent), var(--secondary))", color: "white", fontFamily: "var(--font-body)", fontWeight: 700, boxShadow: "0 6px 24px rgba(220,104,131,0.35)" }}
               >
                 Sign Up <ArrowRight size={17} />
               </motion.button>
@@ -224,15 +226,6 @@ export function OnboardingScreen({ onComplete }: OnboardingScreenProps) {
                 style={{ background: "var(--card)", border: "1.5px solid var(--border)", color: "var(--foreground)", fontFamily: "var(--font-body)", fontWeight: 600 }}
               >
                 Log In
-              </button>
-              <button
-                onClick={() => void handleGoogleSignIn()}
-                disabled={submitting}
-                className="w-full mt-3 py-4 rounded-2xl text-sm flex items-center justify-center gap-2"
-                style={{ background: "white", border: "1.5px solid var(--border)", color: "#1f1f1f", fontFamily: "var(--font-body)", fontWeight: 600 }}
-              >
-                <span style={{ fontSize: "1.1rem" }}>G</span>
-                {submitting ? "Redirecting…" : "Continue with Google"}
               </button>
             </div>
           </motion.div>
@@ -298,23 +291,13 @@ export function OnboardingScreen({ onComplete }: OnboardingScreenProps) {
               disabled={!canSignIn || submitting}
               className="mt-8 w-full py-4 rounded-2xl flex items-center justify-center gap-2 text-sm"
               style={{
-                background: canSignIn && !submitting ? "linear-gradient(135deg, var(--accent), #7e5fbf)" : "var(--muted)",
+                background: canSignIn && !submitting ? "linear-gradient(135deg, var(--accent), var(--secondary))" : "var(--muted)",
                 color: canSignIn && !submitting ? "white" : "var(--muted-foreground)",
                 fontFamily: "var(--font-body)", fontWeight: 700,
-                boxShadow: canSignIn && !submitting ? "0 6px 20px rgba(169,139,227,0.4)" : "none",
+                boxShadow: canSignIn && !submitting ? "0 6px 20px rgba(220,104,131,0.35)" : "none",
               }}
             >
               {submitting ? "Signing in…" : "Log In"}
-            </button>
-
-            <button
-              onClick={() => void handleGoogleSignIn()}
-              disabled={submitting}
-              className="w-full mt-3 py-4 rounded-2xl text-sm flex items-center justify-center gap-2"
-              style={{ background: "white", border: "1.5px solid var(--border)", color: "#1f1f1f", fontFamily: "var(--font-body)", fontWeight: 600 }}
-            >
-              <span style={{ fontSize: "1.1rem" }}>G</span>
-              {submitting ? "Redirecting…" : "Continue with Google"}
             </button>
 
             <button
@@ -407,10 +390,10 @@ export function OnboardingScreen({ onComplete }: OnboardingScreenProps) {
               disabled={!canAdvanceAccount || submitting}
               className="mt-8 w-full py-4 rounded-2xl flex items-center justify-center gap-2 text-sm"
               style={{
-                background: canAdvanceAccount && !submitting ? "linear-gradient(135deg, var(--accent), #7e5fbf)" : "var(--muted)",
+                background: canAdvanceAccount && !submitting ? "linear-gradient(135deg, var(--accent), var(--secondary))" : "var(--muted)",
                 color: canAdvanceAccount && !submitting ? "white" : "var(--muted-foreground)",
                 fontFamily: "var(--font-body)", fontWeight: 700,
-                boxShadow: canAdvanceAccount && !submitting ? "0 6px 20px rgba(169,139,227,0.4)" : "none",
+                boxShadow: canAdvanceAccount && !submitting ? "0 6px 20px rgba(220,104,131,0.35)" : "none",
               }}
             >
               {submitting ? "Creating account…" : "Continue"} {!submitting && <ArrowRight size={16} />}
@@ -422,16 +405,6 @@ export function OnboardingScreen({ onComplete }: OnboardingScreenProps) {
               style={{ color: "var(--muted-foreground)", fontFamily: "var(--font-body)" }}
             >
               Already have an account? <span style={{ color: "var(--accent)", fontWeight: 600 }}>Log in</span>
-            </button>
-
-            <button
-              onClick={() => void handleGoogleSignIn()}
-              disabled={submitting}
-              className="w-full mt-3 py-4 rounded-2xl text-sm flex items-center justify-center gap-2"
-              style={{ background: "white", border: "1.5px solid var(--border)", color: "#1f1f1f", fontFamily: "var(--font-body)", fontWeight: 600 }}
-            >
-              <span style={{ fontSize: "1.1rem" }}>G</span>
-              {submitting ? "Redirecting…" : "Continue with Google"}
             </button>
           </motion.div>
         )}
@@ -487,7 +460,7 @@ export function OnboardingScreen({ onComplete }: OnboardingScreenProps) {
                 <button
                   onClick={() => fileInputRef.current?.click()}
                   className="w-full py-4 rounded-2xl flex items-center justify-center gap-3"
-                  style={{ background: "linear-gradient(135deg, var(--accent), #7e5fbf)", color: "white", fontFamily: "var(--font-body)", fontWeight: 700, boxShadow: "0 6px 20px rgba(169,139,227,0.4)" }}
+                  style={{ background: "linear-gradient(135deg, var(--accent), var(--secondary))", color: "white", fontFamily: "var(--font-body)", fontWeight: 700, boxShadow: "0 6px 20px rgba(220,104,131,0.35)" }}
                 >
                   <Camera size={18} /> Take Photo
                 </button>
@@ -526,7 +499,7 @@ export function OnboardingScreen({ onComplete }: OnboardingScreenProps) {
                 <button
                   onClick={startAnalysis}
                   className="w-full py-4 rounded-2xl flex items-center justify-center gap-2 text-sm"
-                  style={{ background: "linear-gradient(135deg, var(--accent), #7e5fbf)", color: "white", fontFamily: "var(--font-body)", fontWeight: 700, boxShadow: "0 6px 20px rgba(169,139,227,0.4)" }}
+                  style={{ background: "linear-gradient(135deg, var(--accent), var(--secondary))", color: "white", fontFamily: "var(--font-body)", fontWeight: 700, boxShadow: "0 6px 20px rgba(220,104,131,0.35)" }}
                 >
                   <Sparkles size={17} /> Analyse My Style
                 </button>
@@ -753,7 +726,7 @@ export function OnboardingScreen({ onComplete }: OnboardingScreenProps) {
                 onClick={() => void handleFinish()}
                 disabled={submitting}
                 className="w-full py-4 rounded-2xl flex items-center justify-center gap-2 text-sm"
-                style={{ background: "linear-gradient(135deg, var(--accent), #7e5fbf)", color: "white", fontFamily: "var(--font-body)", fontWeight: 700, boxShadow: "0 6px 20px rgba(169,139,227,0.4)", opacity: submitting ? 0.7 : 1 }}
+                style={{ background: "linear-gradient(135deg, var(--accent), var(--secondary))", color: "white", fontFamily: "var(--font-body)", fontWeight: 700, boxShadow: "0 6px 20px rgba(220,104,131,0.35)", opacity: submitting ? 0.7 : 1 }}
               >
                 {submitting ? "Signing you in…" : "Enter My Wardrobe"} {!submitting && <ArrowRight size={17} />}
               </button>

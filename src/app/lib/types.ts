@@ -49,19 +49,11 @@ export type Outfit = {
 
 export type OutfitResult = {
   outfits?: Outfit[];
-  shoppingSkippedReason?: string | null;
   error?: string;
   details?: unknown;
 };
 
 export type WardrobeResult = {
-  items?: OutfitItem[];
-  sourceNote?: string;
-  error?: string;
-  details?: unknown;
-};
-
-export type ShopResult = {
   items?: OutfitItem[];
   sourceNote?: string;
   error?: string;

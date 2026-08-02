@@ -5,3 +5,7 @@ dist/
 *.log
 
 .vercel
+
+# Graphify knowledge graph output (local build artifacts)
+graphify-out/
+**/graphify-out/

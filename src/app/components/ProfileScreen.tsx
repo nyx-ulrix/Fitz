@@ -360,7 +360,7 @@ export function ProfileScreen({ onSignOut }: ProfileScreenProps = {}) {
               disabled={saving || !form.name.trim()}
               className="w-full py-4 rounded-2xl flex items-center justify-center gap-2 text-sm"
               style={{
-                background: form.name.trim() && !saving ? "linear-gradient(135deg, var(--accent), #7e5fbf)" : "var(--muted)",
+                background: form.name.trim() && !saving ? "linear-gradient(135deg, var(--accent), var(--secondary))" : "var(--muted)",
                 color: form.name.trim() && !saving ? "white" : "var(--muted-foreground)",
                 fontFamily: "var(--font-body)",
                 fontWeight: 700,

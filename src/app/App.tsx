@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { Home, Shirt, Users, ShoppingBag, Sparkles } from "lucide-react";
+import { Shirt, Users, Sparkles } from "lucide-react";
 import { motion, AnimatePresence } from "motion/react";
 import { AuthProvider, useAuth } from "./lib/AuthContext";
 import { AppProvider, useApp } from "./context/AppContext";
@@ -10,18 +10,15 @@ import { HomeScreen } from "./components/HomeScreen";
 import { WardrobeScreen } from "./components/WardrobeScreen";
 import { OutfitGeneratorScreen } from "./components/OutfitGeneratorScreen";
 import { StyleJamsScreen } from "./components/StyleJamsScreen";
-import { ShopScreen } from "./components/ShopScreen";
 import { ProfileScreen } from "./components/ProfileScreen";
 
-type Screen = "home" | "wardrobe" | "outfits" | "jams" | "shop" | "profile";
+type Screen = "home" | "wardrobe" | "outfits" | "jams" | "profile";
 
-const LEFT_NAV:  { id: Screen; icon: typeof Home; label: string }[] = [
-  { id: "home",     icon: Home,        label: "Home"     },
-  { id: "wardrobe", icon: Shirt,       label: "Wardrobe" },
+const LEFT_NAV: { id: Screen; icon: typeof Shirt; label: string }[] = [
+  { id: "wardrobe", icon: Shirt, label: "Wardrobe" },
 ];
-const RIGHT_NAV: { id: Screen; icon: typeof Home; label: string }[] = [
-  { id: "jams",  icon: Users,       label: "Jams" },
-  { id: "shop",  icon: ShoppingBag, label: "Shop" },
+const RIGHT_NAV: { id: Screen; icon: typeof Users; label: string }[] = [
+  { id: "jams", icon: Users, label: "Jams" },
 ];
 
 function AppInner() {
@@ -57,7 +54,6 @@ function AppInner() {
       case "wardrobe": return <WardrobeScreen />;
       case "outfits":  return <OutfitGeneratorScreen />;
       case "jams":     return <StyleJamsScreen />;
-      case "shop":     return <ShopScreen />;
       case "profile":  return <ProfileScreen onSignOut={signOut} />;
       default:         return <HomeScreen onNavigate={navigate} />;
     }
@@ -75,7 +71,7 @@ function AppInner() {
         </div>
 
         <div className="flex-shrink-0 pb-5 pt-2 px-4" style={{ background: "var(--background)", borderTop: "1px solid var(--border)" }}>
-          <div className="flex items-center rounded-full px-2" style={{ background: "var(--primary)", boxShadow: "0 8px 24px rgba(75,59,97,0.3)", height: 60 }}>
+          <div className="flex items-center rounded-full px-2" style={{ background: "var(--text)", boxShadow: "0 8px 24px rgba(12,5,6,0.22)", height: 60 }}>
             {LEFT_NAV.map(({ id, icon: Icon, label }) => {
               const isActive = activeScreen === id;
               return (
@@ -88,7 +84,7 @@ function AppInner() {
 
             <div className="relative flex items-center justify-center" style={{ width: 72, flexShrink: 0 }}>
               <motion.button onClick={() => setActiveScreen("home")} whileTap={{ scale: 0.93 }} className="flex flex-col items-center justify-center rounded-full"
-                style={{ width: 58, height: 58, background: activeScreen === "home" ? "linear-gradient(135deg, #CDB7F6 0%, #A98BE3 100%)" : "linear-gradient(135deg, #A98BE3 0%, #7e5fbf 100%)", boxShadow: "0 4px 18px rgba(169,139,227,0.6), 0 0 0 3px rgba(255,255,255,0.12)", marginTop: -18, border: "2.5px solid rgba(255,255,255,0.25)" }}
+                style={{ width: 58, height: 58, background: activeScreen === "home" ? "linear-gradient(135deg, var(--primary) 0%, var(--accent) 100%)" : "linear-gradient(135deg, var(--accent) 0%, var(--secondary) 100%)", boxShadow: "0 4px 18px rgba(220,104,131,0.55), 0 0 0 3px rgba(255,255,255,0.12)", marginTop: -18, border: "2.5px solid rgba(255,255,255,0.25)" }}
               >
                 <Sparkles size={22} color="white" />
                 <span style={{ fontFamily: "var(--font-body)", fontSize: "0.55rem", fontWeight: 700, color: "white", marginTop: 1 }}>Generate</span>
@@ -104,16 +100,6 @@ function AppInner() {
                 </button>
               );
             })}
-
-            <button onClick={() => setActiveScreen("profile")} className="flex flex-col items-center gap-0.5 flex-1 py-2 rounded-full transition-all" style={{ background: activeScreen === "profile" ? "rgba(255,255,255,0.13)" : "transparent" }}>
-              <div className="w-5 h-5 rounded-full overflow-hidden" style={{ border: activeScreen === "profile" ? "1.5px solid white" : "1.5px solid rgba(255,255,255,0.4)" }}>
-                {profile?.photoUrl
-                  ? <img src={profile.photoUrl} alt="Me" className="w-full h-full object-cover" />
-                  : <div className="w-full h-full flex items-center justify-center" style={{ background: "var(--accent)" }}><span style={{ fontSize: "0.5rem", color: "white", fontWeight: 700 }}>{profile?.name?.[0] ?? "?"}</span></div>
-                }
-              </div>
-              <span style={{ fontFamily: "var(--font-body)", fontSize: "0.58rem", fontWeight: activeScreen === "profile" ? 700 : 400, color: activeScreen === "profile" ? "white" : "rgba(255,255,255,0.45)" }}>Me</span>
-            </button>
           </div>
         </div>
       </div>

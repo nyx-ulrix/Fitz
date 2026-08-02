@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef, useCallback } from "react";
-import { Plus, Search, ChevronDown, ChevronUp, RefreshCw, GripVertical } from "lucide-react";
+import { Plus, ChevronDown, ChevronUp, RefreshCw, GripVertical } from "lucide-react";
 import { motion, AnimatePresence } from "motion/react";
 import { AddItemScreen } from "./AddItemScreen";
 import { EditItemScreen, type EditableWardrobeItem } from "./EditItemScreen";
@@ -31,7 +31,6 @@ export function WardrobeScreen() {
   const [loading, setLoading]             = useState(true);
   const [showAddScreen, setShowAddScreen] = useState(false);
   const [editingItem, setEditingItem] = useState<WardrobeItem | null>(null);
-  const [searchQuery, setSearchQuery]     = useState("");
   const [collapsed, setCollapsed]         = useState<string[]>([]);
   const [draggingId, setDraggingId]       = useState<string | null>(null);
   const [dropTargetId, setDropTargetId]   = useState<string | null>(null);
@@ -198,17 +197,11 @@ export function WardrobeScreen() {
 
   const toggleCollapse = (id: string) => setCollapsed(p => p.includes(id) ? p.filter(c => c !== id) : [...p, id]);
 
-  const totalValue = items.reduce((a, i) => a + (i.price ?? 0), 0);
   const totalWorn  = items.reduce((a, i) => a + (i.worn  ?? 0), 0);
-
-  const filtered = items.filter(i =>
-    i.name?.toLowerCase().includes(searchQuery.toLowerCase()) ||
-    i.brand?.toLowerCase().includes(searchQuery.toLowerCase())
-  );
 
   const grouped = CATEGORY_META.map((cat) => ({
     ...cat,
-    items: filtered.filter((i) => normalizeCategory(i.category) === cat.id),
+    items: items.filter((i) => normalizeCategory(i.category) === cat.id),
   }));
 
   const categoriesToRender = draggingId
@@ -233,7 +226,7 @@ export function WardrobeScreen() {
       <div className="px-5 pt-6 pb-4">
         <h1 style={{ fontFamily: "var(--font-display)", fontSize: "1.75rem", fontWeight: 700, color: "var(--foreground)" }}>My Wardrobe</h1>
         <p className="text-sm mt-0.5" style={{ color: "var(--muted-foreground)", fontFamily: "var(--font-body)" }}>
-          {items.length} items{totalValue > 0 ? ` · £${totalValue.toLocaleString()} value` : ""} · tap to edit, drag to move
+          {items.length} items · tap to edit, drag to move
         </p>
         {tagNotice && (
           <p className="text-xs mt-2 px-3 py-2 rounded-xl" style={{ background: "var(--secondary)", color: "var(--foreground)", fontFamily: "var(--font-body)" }}>
@@ -244,9 +237,8 @@ export function WardrobeScreen() {
           {[
             { label: "Items",      value: items.length },
             { label: "Times worn", value: totalWorn },
-            { label: "Cost/wear",  value: items.length > 0 && totalWorn > 0 ? `£${(totalValue / totalWorn).toFixed(0)}` : "—" },
           ].map(({ label, value }) => (
-            <div key={label} className="flex-1 p-3 rounded-2xl text-center" style={{ background: "var(--card)", boxShadow: "0 2px 8px rgba(169,139,227,0.1)" }}>
+            <div key={label} className="flex-1 p-3 rounded-2xl text-center" style={{ background: "var(--card)", boxShadow: "0 2px 8px rgba(220,104,131,0.1)" }}>
               <p style={{ fontFamily: "var(--font-display)", fontWeight: 700, color: "var(--accent)", fontSize: "1.1rem" }}>{value}</p>
               <p className="text-xs" style={{ color: "var(--muted-foreground)", fontFamily: "var(--font-body)" }}>{label}</p>
             </div>
@@ -254,23 +246,15 @@ export function WardrobeScreen() {
         </div>
       </div>
 
-      {/* Search */}
-      <div className="px-5 mb-5">
-        <div className="flex items-center gap-2 px-4 py-2.5 rounded-2xl" style={{ background: "var(--card)", border: "1px solid var(--border)" }}>
-          <Search size={15} style={{ color: "var(--muted-foreground)" }} />
-          <input type="text" placeholder="Search your wardrobe…" value={searchQuery}
-            onChange={e => setSearchQuery(e.target.value)}
-            className="flex-1 bg-transparent outline-none text-sm"
-            style={{ color: "var(--foreground)", fontFamily: "var(--font-body)" }} />
-        </div>
-        {items.length > 0 && (
-          <p className="text-xs mt-2 px-1" style={{ color: "var(--muted-foreground)", fontFamily: "var(--font-body)" }}>
+      {items.length > 0 && (
+        <div className="px-5 mb-4">
+          <p className="text-xs px-1" style={{ color: "var(--muted-foreground)", fontFamily: "var(--font-body)" }}>
             {draggingId
               ? `Drop into a section below${draggingItem ? ` · moving ${draggingItem.name}` : ""}`
               : "Hold and drag items between sections to recategorise"}
           </p>
-        )}
-      </div>
+        </div>
+      )}
 
       {/* Content */}
       {loading ? (

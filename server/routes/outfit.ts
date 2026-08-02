@@ -1,5 +1,4 @@
 import type { Context } from "hono";
-import { supabase } from "../lib/supabase.js";
 import { resolveItemImage } from "../lib/storage.js";
 import {
   AGNES_API_KEY,
@@ -183,33 +182,18 @@ function synthesizeOutfits(
 
 function ensureTopAndBottom(
   ownedItemIds: string[],
-  shopItemIds: string[],
   wardrobeItems: Record<string, unknown>[],
-  marketplaceItems: Record<string, unknown>[],
-  shopTheLook: boolean,
-  budget: number,
 ) {
   const wardrobeById = new Map(
     wardrobeItems
       .filter((item) => typeof item.id === "string")
       .map((item) => [item.id as string, item]),
   );
-  const marketplaceById = new Map(
-    marketplaceItems
-      .filter((item) => typeof item.id === "string")
-      .map((item) => [item.id as string, item]),
-  );
-  const allItemsById = new Map([...wardrobeById, ...marketplaceById]);
 
   let owned = [...ownedItemIds];
-  let shop = [...shopItemIds];
-  const usedIds = () => new Set([...owned, ...shop]);
+  const usedIds = () => new Set(owned);
 
-  const fillMissing = (
-    category: "top" | "bottom",
-    ownedIds: string[],
-    shopIds: string[],
-  ) => {
+  const fillMissing = (category: "top" | "bottom", ownedIds: string[]) => {
     const exclude = usedIds();
     const wardrobePick = pickItemIdByCategory(
       category,
@@ -219,44 +203,20 @@ function ensureTopAndBottom(
     if (wardrobePick) {
       ownedIds.push(wardrobePick);
       exclude.add(wardrobePick);
-      return;
-    }
-
-    if (!shopTheLook) return;
-
-    const shopPick = pickItemIdByCategory(category, marketplaceItems, exclude);
-    if (!shopPick) return;
-
-    const shopItem = marketplaceById.get(shopPick);
-    const price = Number(shopItem?.price ?? 0);
-    const currentShopTotal = shopIds.reduce((sum, id) => {
-      const item = marketplaceById.get(id);
-      return sum + Number(item?.price ?? 0);
-    }, 0);
-
-    if (currentShopTotal + price <= budget) {
-      shopIds.push(shopPick);
     }
   };
 
-  let composition = outfitHasTopAndBottom(
-    [...owned, ...shop],
-    allItemsById,
-  );
-  if (!composition.hasTop) fillMissing("top", owned, shop);
-  composition = outfitHasTopAndBottom([...owned, ...shop], allItemsById);
-  if (!composition.hasBottom) fillMissing("bottom", owned, shop);
+  let composition = outfitHasTopAndBottom(owned, wardrobeById);
+  if (!composition.hasTop) fillMissing("top", owned);
+  composition = outfitHasTopAndBottom(owned, wardrobeById);
+  if (!composition.hasBottom) fillMissing("bottom", owned);
 
   owned = removeDuplicateCoreItems(owned, wardrobeItems);
   owned = sortItemIdsByGarmentType(owned, wardrobeById);
 
   return {
     ownedItemIds: owned,
-    shopItemIds: shop,
-    isComplete: outfitHasTopAndBottom(
-      [...owned, ...shop],
-      allItemsById,
-    ),
+    isComplete: outfitHasTopAndBottom(owned, wardrobeById),
   };
 }
 
@@ -295,12 +255,6 @@ export async function outfitRoute(c: Context) {
     const appearanceAnalysis = isRecord(body.appearanceAnalysis)
       ? body.appearanceAnalysis
       : null;
-    const shopTheLook =
-      typeof body.shopTheLook === "boolean" ? body.shopTheLook : false;
-    const budget =
-      typeof body.budget === "number" || typeof body.budget === "string"
-        ? Number(body.budget)
-        : 0;
 
     if (!occasion || !weather || !stylePreference) {
       return c.json(
@@ -311,29 +265,8 @@ export async function outfitRoute(c: Context) {
       );
     }
 
-    if (!Number.isFinite(budget) || budget < 0) {
-      return c.json({ error: "Budget must be a non-negative number" }, 400);
-    }
-
-    const { data: marketplaceItems, error: marketplaceError } = await supabase
-      .from("marketplace_items")
-      .select("*");
-
-    if (marketplaceError) {
-      return c.json(
-        {
-          error: "Failed to fetch marketplace items",
-          details: marketplaceError,
-        },
-        500,
-      );
-    }
-
     const wardrobeItemsWithImages = (await getUserWardrobeItems(userId)).map(
       (item) => (item.image_url ? resolveItemImage(item) : item),
-    );
-    const marketplaceItemsWithImages = (marketplaceItems ?? []).map(
-      resolveItemImage,
     );
 
     if (wardrobeItemsWithImages.length === 0) {
@@ -348,11 +281,7 @@ export async function outfitRoute(c: Context) {
     }
 
     const allowedWardrobeIds = wardrobeItemsWithImages.map((item) => item.id);
-    const allowedShopIds = marketplaceItemsWithImages.map((item) => item.id);
     const slimWardrobe = wardrobeItemsWithImages.map((item) =>
-      slimWardrobeItem(item as Record<string, unknown>),
-    );
-    const slimMarketplace = marketplaceItemsWithImages.map((item) =>
       slimWardrobeItem(item as Record<string, unknown>),
     );
 
@@ -362,36 +291,29 @@ export async function outfitRoute(c: Context) {
     const prompt = `
 You are an AI fashion stylist for a wardrobe planning app.
 
-Create 2 to 3 outfit suggestions.
+Create 2 to 3 outfit suggestions using only the user's wardrobe.
 
 Rules:
-1. Use mostly the user's existing wardrobe items.
-2. Only use wardrobe item IDs from the provided wardrobe list.
-3. Only use marketplace item IDs from the provided marketplace list.
-4. CRITICAL: Every outfit MUST include one item with garmentType "top" (or "dress") AND one item with garmentType "bottom" (or "dress"). Never return bottoms-only or tops-only outfits.
-5. Each outfit needs a full look: top + bottom + shoes when possible. Do not return only pants, only jeans, or only one garment type.
-6. Prefer exactly one primary top and exactly one bottom per outfit, plus shoes if available.
-7. Never select two shirts, polos, T-shirts, or other primary tops for the same outfit.
-8. An extra upper-body garment is allowed only when it is clearly outerwear such as a jacket, coat, blazer, cardigan, or overshirt.
-9. If mustWearItem is provided, include the closest matching wardrobe item.
-10. If shopTheLook is false, do not suggest marketplace items.
-11. If shopTheLook is true, marketplace items are optional.
-12. If suggesting marketplace items, total shop price for each outfit must be less than or equal to the budget.
-13. If the budget is too low, set shopItemIds to [] and use only wardrobe items.
-14. Do not invent item IDs.
-15. Use the garmentType field on each wardrobe item — do not ignore it.
-16. Use the weather assessment to choose practical fabrics, layers, and footwear.
-17. Use the photo's visible skin-tone, undertone, contrast, and recommended colours when choosing colour combinations.
-18. In each reason, explain both the weather suitability and why the colours complement the photo analysis.
-19. Return valid JSON only. No markdown.
+1. Only use wardrobe item IDs from the provided wardrobe list.
+2. CRITICAL: Every outfit MUST include one item with garmentType "top" (or "dress") AND one item with garmentType "bottom" (or "dress"). Never return bottoms-only or tops-only outfits.
+3. Each outfit needs a full look: top + bottom + shoes when possible. Do not return only pants, only jeans, or only one garment type.
+4. Prefer exactly one primary top and exactly one bottom per outfit, plus shoes if available.
+5. Never select two shirts, polos, T-shirts, or other primary tops for the same outfit.
+6. An extra upper-body garment is allowed only when it is clearly outerwear such as a jacket, coat, blazer, cardigan, or overshirt.
+7. If mustWearItem is provided, include the closest matching wardrobe item.
+8. Do not invent item IDs.
+9. Do not suggest marketplace or shop items. Always set shopItemIds to [] and totalShopPrice to 0.
+10. Use the garmentType field on each wardrobe item — do not ignore it.
+11. Use the weather assessment to choose practical fabrics, layers, and footwear.
+12. Use the photo's visible skin-tone, undertone, contrast, and recommended colours when choosing colour combinations.
+13. In each reason, explain both the weather suitability and why the colours complement the photo analysis.
+14. Return valid JSON only. No markdown.
 
 User request:
 Occasion: ${occasion}
 Weather: ${weather}
 Style preference: ${stylePreference}
 Must-wear item: ${mustWearItem || "None"}
-Shop the Look: ${shopTheLook}
-Budget: ${budget}
 
 Wardrobe inventory:
 - Tops: ${inventory.tops}
@@ -407,24 +329,20 @@ ${appearanceAnalysis ? JSON.stringify(appearanceAnalysis, null, 2) : "No photo a
 User wardrobe items (each has garmentType — respect it):
 ${JSON.stringify(slimWardrobe, null, 2)}
 
-Marketplace items:
-${slimMarketplace.length > 0 ? JSON.stringify(slimMarketplace, null, 2) : "No marketplace items are available. Use wardrobe items only."}
-
 Return this exact JSON structure:
 {
   "outfits": [
     {
       "name": "string",
       "ownedItemIds": ["string"],
-      "shopItemIds": ["string"],
+      "shopItemIds": [],
       "totalShopPrice": 0,
       "reason": "string",
       "occasionFit": "Low | Medium | High",
       "weatherFit": "Low | Medium | High",
       "styleNotes": "string"
     }
-  ],
-  "shoppingSkippedReason": "string or null"
+  ]
 }
 `;
 
@@ -461,42 +379,9 @@ Return this exact JSON structure:
       const rawOwnedIds = getStringArray(outfit.ownedItemIds).filter((id) =>
         allowedWardrobeIds.includes(id),
       );
-      const rawShopIds = getStringArray(outfit.shopItemIds).filter((id) =>
-        allowedShopIds.includes(id),
-      );
 
-      const ensured = ensureTopAndBottom(
-        rawOwnedIds,
-        rawShopIds,
-        wardrobeRecords,
-        marketplaceItemsWithImages as Record<string, unknown>[],
-        shopTheLook,
-        budget,
-      );
-
+      const ensured = ensureTopAndBottom(rawOwnedIds, wardrobeRecords);
       const ownedItemIds = ensured.ownedItemIds;
-      const shopItemIds = ensured.shopItemIds;
-
-      const shopItems = marketplaceItemsWithImages.filter((item) =>
-        shopItemIds.includes(item.id),
-      );
-
-      const totalShopPrice = shopItems.reduce(
-        (sum, item) => sum + Number(item.price),
-        0,
-      );
-
-      const finalShopItemIds =
-        shopTheLook && totalShopPrice <= budget ? shopItemIds : [];
-
-      const finalShopItems = marketplaceItemsWithImages.filter((item) =>
-        finalShopItemIds.includes(item.id),
-      );
-
-      const finalTotalShopPrice = finalShopItems.reduce(
-        (sum, item) => sum + Number(item.price),
-        0,
-      );
 
       const reasonSuffix =
         !ensured.isComplete.hasTop || !ensured.isComplete.hasBottom
@@ -516,10 +401,10 @@ Return this exact JSON structure:
       return {
         ...outfit,
         ownedItemIds: sortedOwnedItemIds,
-        shopItemIds: finalShopItemIds,
-        totalShopPrice: finalTotalShopPrice,
+        shopItemIds: [],
+        totalShopPrice: 0,
         ownedItems: sortedOwnedItems,
-        shopItems: finalShopItems,
+        shopItems: [],
         reason:
           typeof outfit.reason === "string"
             ? `${outfit.reason}${reasonSuffix}`
@@ -531,14 +416,10 @@ Return this exact JSON structure:
       .filter(isRecord)
       .map(processOutfit)
       .filter((outfit) => {
-        const allIds = [...outfit.ownedItemIds, ...outfit.shopItemIds];
-        const itemsById = new Map([
-          ...wardrobeById,
-          ...marketplaceItemsWithImages
-            .filter((item) => typeof item.id === "string")
-            .map((item) => [item.id as string, item as Record<string, unknown>]),
-        ]);
-        const { hasTop, hasBottom } = outfitHasTopAndBottom(allIds, itemsById);
+        const { hasTop, hasBottom } = outfitHasTopAndBottom(
+          outfit.ownedItemIds,
+          wardrobeById,
+        );
         return hasTop && hasBottom;
       });
 
@@ -549,9 +430,8 @@ Return this exact JSON structure:
             .filter(isRecord)
             .map(processOutfit)
             .filter((outfit) => {
-              const allIds = [...outfit.ownedItemIds, ...outfit.shopItemIds];
               const { hasTop, hasBottom } = outfitHasTopAndBottom(
-                allIds,
+                outfit.ownedItemIds,
                 wardrobeById,
               );
               return hasTop && hasBottom;
@@ -568,20 +448,8 @@ Return this exact JSON structure:
       );
     }
 
-    const providedSkippedReason =
-      typeof parsed.shoppingSkippedReason === "string"
-        ? parsed.shoppingSkippedReason
-        : null;
-
     return c.json({
       outfits: finalOutfits,
-      shoppingSkippedReason:
-        providedSkippedReason ||
-        (!shopTheLook
-          ? "Shop the Look is turned off."
-          : finalOutfits.every((outfit) => outfit.shopItemIds.length === 0)
-            ? "No suitable marketplace items were found within the budget."
-            : null),
     });
   } catch (error: unknown) {
     return c.json(

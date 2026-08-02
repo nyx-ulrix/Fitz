@@ -200,33 +200,4 @@ app.put("/make-server-09284421/jams/:id", async (c) => {
   } catch (err) { console.log("Update jam error:", err); return c.json({ error: String(err) }, 500); }
 });
 
-// ── CART ──────────────────────────────────────────────────────────────────────
-app.get("/make-server-09284421/cart", async (c) => {
-  try {
-    const user = await getUser(c.req.header("Authorization") ?? null);
-    if (!user) return c.json({ error: "Unauthorized" }, 401);
-    return c.json({ cart: (await kv.get(`cart:${user.id}`)) ?? { items: [] } });
-  } catch (err) { console.log("Get cart error:", err); return c.json({ error: String(err) }, 500); }
-});
-
-app.put("/make-server-09284421/cart", async (c) => {
-  try {
-    const user = await getUser(c.req.header("Authorization") ?? null);
-    if (!user) return c.json({ error: "Unauthorized" }, 401);
-    const { items } = await c.req.json();
-    const cart = { items, updatedAt: new Date().toISOString() };
-    await kv.set(`cart:${user.id}`, cart);
-    return c.json({ cart });
-  } catch (err) { console.log("Update cart error:", err); return c.json({ error: String(err) }, 500); }
-});
-
-app.delete("/make-server-09284421/cart", async (c) => {
-  try {
-    const user = await getUser(c.req.header("Authorization") ?? null);
-    if (!user) return c.json({ error: "Unauthorized" }, 401);
-    await kv.set(`cart:${user.id}`, { items: [] });
-    return c.json({ success: true });
-  } catch (err) { console.log("Clear cart error:", err); return c.json({ error: String(err) }, 500); }
-});
-
 Deno.serve(app.fetch);

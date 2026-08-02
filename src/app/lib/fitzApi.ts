@@ -1,7 +1,6 @@
 import type {
   AppearanceAnalysis,
   OutfitResult,
-  ShopResult,
   TryOnResult,
   WardrobeResult,
   WeatherData,
@@ -69,8 +68,6 @@ export function generateOutfit(
     stylePreference: string;
     mustWearItem?: string;
     appearanceAnalysis?: AppearanceAnalysis | null;
-    shopTheLook?: boolean;
-    budget?: number;
   },
 ) {
   return request<OutfitResult>(
@@ -107,10 +104,6 @@ export function fetchWardrobe(token: string) {
     { cache: "no-store" },
     token,
   );
-}
-
-export function fetchShop() {
-  return request<ShopResult>("/api/shop", { cache: "no-store" });
 }
 
 export function buildWeatherContext(weather: WeatherData) {

@@ -6,7 +6,6 @@ import { outfitRoute } from "./routes/outfit.js";
 import { tryOnRoute } from "./routes/try-on.js";
 import { wardrobeRoute } from "./routes/wardrobe.js";
 import { classifyGarmentRoute } from "./routes/classify-garment.js";
-import { shopRoute } from "./routes/shop.js";
 
 export function createApp() {
   const app = new Hono();
@@ -27,7 +26,6 @@ export function createApp() {
   app.post("/api/try-on", tryOnRoute);
   app.post("/api/classify-garment", classifyGarmentRoute);
   app.get("/api/wardrobe", wardrobeRoute);
-  app.get("/api/shop", shopRoute);
 
   return app;
 }

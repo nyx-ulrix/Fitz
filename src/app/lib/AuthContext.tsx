@@ -23,7 +23,6 @@ interface AuthContextType {
   profile: Profile | null;
   loading: boolean;
   signIn: (email: string, password: string) => Promise<string>;
-  signInWithGoogle: () => Promise<void>;
   signOut: () => Promise<void>;
   refreshProfile: () => Promise<void>;
 }
@@ -33,7 +32,6 @@ const AuthContext = createContext<AuthContextType>({
   profile: null,
   loading: true,
   signIn: async () => "",
-  signInWithGoogle: async () => {},
   signOut: async () => {},
   refreshProfile: async () => {},
 });
@@ -74,32 +72,51 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   };
 
   useEffect(() => {
-    supabase.auth.getSession().then(async ({ data: { session } }) => {
-      if (session?.access_token) {
-        setToken(session.access_token);
-        await bootstrapIfNeeded(session.access_token);
-        await refreshProfile(session.access_token);
+    let cancelled = false;
+
+    const initSession = async () => {
+      try {
+        const {
+          data: { session },
+        } = await supabase.auth.getSession();
+        if (cancelled) return;
+
+        if (session?.access_token) {
+          setToken(session.access_token);
+          // Do not block the splash screen on edge-function network calls.
+          void bootstrapIfNeeded(session.access_token).then(() =>
+            refreshProfile(session.access_token),
+          );
+        }
+      } catch (e) {
+        console.log("Session init error:", e);
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    };
+
+    void initSession();
+
+    const {
+      data: { subscription },
+    } = supabase.auth.onAuthStateChange(async (event, session) => {
+      const t = session?.access_token ?? null;
+      setToken(t);
+      if (t) {
+        if (event === "SIGNED_IN") {
+          await bootstrapIfNeeded(t);
+        }
+        await refreshProfile(t);
+      } else {
+        setProfile(null);
       }
       setLoading(false);
     });
 
-    const { data: { subscription } } = supabase.auth.onAuthStateChange(
-      async (event, session) => {
-        const t = session?.access_token ?? null;
-        setToken(t);
-        if (t) {
-          if (event === "SIGNED_IN") {
-            await bootstrapIfNeeded(t);
-          }
-          await refreshProfile(t);
-        } else {
-          setProfile(null);
-        }
-        setLoading(false);
-      },
-    );
-
-    return () => subscription.unsubscribe();
+    return () => {
+      cancelled = true;
+      subscription.unsubscribe();
+    };
   }, []);
 
   const signIn = async (email: string, password: string) => {
@@ -109,16 +126,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     await bootstrapIfNeeded(session.access_token);
     await refreshProfile(session.access_token);
     return session.access_token;
-  };
-
-  const signInWithGoogle = async () => {
-    const { error } = await supabase.auth.signInWithOAuth({
-      provider: "google",
-      options: {
-        redirectTo: window.location.origin,
-      },
-    });
-    if (error) throw error;
   };
 
   const signOut = async () => {
@@ -134,7 +141,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         profile,
         loading,
         signIn,
-        signInWithGoogle,
         signOut,
         refreshProfile,
       }}

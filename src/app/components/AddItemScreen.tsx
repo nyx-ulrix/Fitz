@@ -402,7 +402,7 @@ export function AddItemScreen({ onBack }: AddItemScreenProps) {
           <button
             onClick={() => bulkInputRef.current?.click()}
             className="w-full py-4 rounded-2xl flex items-center justify-center gap-2 text-sm"
-            style={{ background: "linear-gradient(135deg, var(--accent), #7e5fbf)", color: "white", fontFamily: "var(--font-body)", fontWeight: 700 }}
+            style={{ background: "linear-gradient(135deg, var(--accent), var(--secondary))", color: "white", fontFamily: "var(--font-body)", fontWeight: 700 }}
           >
             <Images size={18} /> Choose Photos
           </button>
@@ -473,7 +473,7 @@ export function AddItemScreen({ onBack }: AddItemScreenProps) {
               disabled={bulkItems.length === 0 || saving}
               className="w-full py-4 rounded-full text-sm"
               style={{
-                background: bulkItems.length > 0 && !saving ? "linear-gradient(135deg, var(--accent), #7e5fbf)" : "var(--muted)",
+                background: bulkItems.length > 0 && !saving ? "linear-gradient(135deg, var(--accent), var(--secondary))" : "var(--muted)",
                 color: bulkItems.length > 0 && !saving ? "white" : "var(--muted-foreground)",
                 fontFamily: "var(--font-body)", fontWeight: 700,
               }}
@@ -709,7 +709,7 @@ export function AddItemScreen({ onBack }: AddItemScreenProps) {
                         background: c.hex,
                         border: isSelected ? "2.5px solid var(--accent)" : "2px solid var(--border)",
                         transform: isSelected ? "scale(1.18)" : "scale(1)",
-                        boxShadow: isSelected ? "0 2px 8px rgba(169,139,227,0.4)" : "none",
+                        boxShadow: isSelected ? "0 2px 8px rgba(220,104,131,0.35)" : "none",
                       }}
                     />
                     {isSelected && <span className="text-xs" style={{ color: "var(--accent)", fontFamily: "var(--font-body)", fontSize: "0.6rem" }}>{c.name}</span>}
@@ -793,10 +793,10 @@ export function AddItemScreen({ onBack }: AddItemScreenProps) {
               disabled={!canSave || saving}
               className="w-full py-4 rounded-full text-sm transition-all"
               style={{
-                background: canSave && !saving ? "linear-gradient(135deg, var(--accent), #7e5fbf)" : "var(--muted)",
+                background: canSave && !saving ? "linear-gradient(135deg, var(--accent), var(--secondary))" : "var(--muted)",
                 color: canSave && !saving ? "white" : "var(--muted-foreground)",
                 fontFamily: "var(--font-body)", fontWeight: 700,
-                boxShadow: canSave && !saving ? "0 6px 20px rgba(169,139,227,0.4)" : "none",
+                boxShadow: canSave && !saving ? "0 6px 20px rgba(220,104,131,0.35)" : "none",
               }}
             >
               {saving ? "Saving…" : "Save to Wardrobe"}
