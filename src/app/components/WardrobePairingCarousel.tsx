@@ -81,21 +81,28 @@ function GarmentFrame({
   label,
   compact = false,
   empty = false,
+  bordered = true,
 }: {
   item?: OutfitItem | null;
   label: string;
   compact?: boolean;
   empty?: boolean;
+  bordered?: boolean;
 }) {
   return (
     <div
-      className="relative overflow-hidden rounded-2xl w-full"
+      className="relative overflow-hidden w-full"
       style={{
         aspectRatio: compact ? undefined : "1 / 1",
         minHeight: compact ? 77 : undefined,
         background: "var(--muted)",
-        border: empty ? "1.5px dashed var(--border)" : "1.5px solid var(--border)",
-        boxShadow: empty ? "none" : "0 8px 24px rgba(12,5,6,0.08)",
+        borderRadius: bordered ? 16 : 0,
+        border: bordered
+          ? empty
+            ? "1.5px dashed var(--border)"
+            : "1.5px solid var(--border)"
+          : "none",
+        boxShadow: bordered && !empty ? "0 8px 24px rgba(12,5,6,0.08)" : "none",
       }}
     >
       {item?.image_url ? (
@@ -161,6 +168,7 @@ function CategorySwipeBox({
   className?: string;
   compact?: boolean;
 }) {
+  const SHORT_TAP_MS = 220;
   const [emblaRef, emblaApi] = useEmblaCarousel({
     align: "center",
     loop: items.length > 1 && !locked,
@@ -168,15 +176,12 @@ function CategorySwipeBox({
     containScroll: "trimSnaps",
     watchDrag: !locked,
   });
-  const [index, setIndex] = useState(0);
   const [showPicker, setShowPicker] = useState(false);
-  const pointerStart = useRef<{ x: number; y: number } | null>(null);
+  const pointerStart = useRef<{ x: number; y: number; t: number } | null>(null);
 
   const onCarouselSelect = useCallback(() => {
     if (!emblaApi) return;
-    const next = emblaApi.selectedScrollSnap();
-    setIndex(next);
-    onSelect(items[next] ?? null);
+    onSelect(items[emblaApi.selectedScrollSnap()] ?? null);
   }, [emblaApi, items, onSelect]);
 
   useEffect(() => {
@@ -210,12 +215,13 @@ function CategorySwipeBox({
     }
   }, [emblaApi, items, selectedId]);
 
-  const openPickerIfTap = (clientX: number, clientY: number) => {
+  const openPickerIfShortTap = (clientX: number, clientY: number) => {
     const start = pointerStart.current;
     pointerStart.current = null;
     if (locked || !start || items.length === 0) return;
+    const elapsed = performance.now() - start.t;
     const moved = Math.hypot(clientX - start.x, clientY - start.y);
-    if (moved < 8) setShowPicker(true);
+    if (elapsed <= SHORT_TAP_MS && moved < 8) setShowPicker(true);
   };
 
   const pickItem = (item: OutfitItem) => {
@@ -238,10 +244,16 @@ function CategorySwipeBox({
       <div
         className="overflow-hidden rounded-2xl"
         ref={emblaRef}
-        onPointerDown={(e) => {
-          pointerStart.current = { x: e.clientX, y: e.clientY };
+        style={{
+          border: locked ? "2px solid var(--accent)" : "1.5px solid var(--border)",
+          boxShadow: locked
+            ? "0 0 0 1px rgba(220,104,131,0.2), 0 8px 24px rgba(12,5,6,0.08)"
+            : "0 8px 24px rgba(12,5,6,0.08)",
         }}
-        onPointerUp={(e) => openPickerIfTap(e.clientX, e.clientY)}
+        onPointerDown={(e) => {
+          pointerStart.current = { x: e.clientX, y: e.clientY, t: performance.now() };
+        }}
+        onPointerUp={(e) => openPickerIfShortTap(e.clientX, e.clientY)}
         onPointerCancel={() => {
           pointerStart.current = null;
         }}
@@ -249,7 +261,7 @@ function CategorySwipeBox({
         <div className="flex touch-pan-y">
           {items.map((item) => (
             <div key={item.id} className="min-w-0 flex-[0_0_100%]">
-              <GarmentFrame item={item} label={label} compact={compact} />
+              <GarmentFrame item={item} label={label} compact={compact} bordered={false} />
             </div>
           ))}
         </div>
@@ -264,46 +276,31 @@ function CategorySwipeBox({
             onToggleLock();
           }}
           onPointerDown={(e) => e.stopPropagation()}
-          className="absolute z-10 flex items-center justify-center rounded-full"
+          className="absolute z-10 flex items-center justify-center"
           style={{
-            right: 8,
-            bottom: items.length > 1 ? 28 : 8,
-            width: 32,
-            height: 32,
-            background: locked ? "var(--accent)" : "rgba(12,5,6,0.72)",
-            border: "1.5px solid rgba(255,255,255,0.35)",
-            boxShadow: "0 4px 12px rgba(12,5,6,0.25)",
+            right: 10,
+            bottom: 10,
+            width: 28,
+            height: 28,
+            background: "transparent",
+            border: "none",
+            padding: 0,
           }}
         >
           {locked ? (
-            <Lock size={14} color="white" />
+            <Lock
+              size={18}
+              style={{ color: "var(--accent)", filter: "drop-shadow(0 1px 2px rgba(12,5,6,0.35))" }}
+              strokeWidth={2.4}
+            />
           ) : (
-            <LockOpen size={14} color="white" />
+            <LockOpen
+              size={18}
+              style={{ color: "rgba(255,255,255,0.95)", filter: "drop-shadow(0 1px 2px rgba(12,5,6,0.55))" }}
+              strokeWidth={2.2}
+            />
           )}
         </button>
-      )}
-
-      {items.length > 1 && (
-        <div className="mt-2 flex items-center justify-center gap-1">
-          {items.map((item, i) => (
-            <button
-              key={item.id}
-              type="button"
-              aria-label={`${label} item ${i + 1}`}
-              disabled={locked}
-              onClick={() => {
-                if (!locked) emblaApi?.scrollTo(i);
-              }}
-              className="rounded-full transition-all"
-              style={{
-                width: i === index ? 14 : 5,
-                height: 5,
-                background: i === index ? "var(--accent)" : "var(--secondary)",
-                opacity: locked ? 0.5 : 1,
-              }}
-            />
-          ))}
-        </div>
       )}
 
       <AnimatePresence>
@@ -409,13 +406,13 @@ function OutfitGridLayout({
 }) {
   const rights = rightCategories.length > 0 ? rightCategories : [{ id: "accessories" as const, label: "Accessories" }];
   return (
-    <div className="mx-auto w-[80%]">
-      <div className="grid grid-cols-[1fr_0.72fr] gap-2.5 items-stretch">
-        <div className="flex flex-col gap-2.5 min-w-0">
+    <div className="w-full">
+      <div className="grid grid-cols-[1fr_0.72fr] gap-2 items-stretch">
+        <div className="flex flex-col gap-2 min-w-0">
           <GarmentFrame item={slots.tops} label="Tops" empty={!slots.tops} />
           <GarmentFrame item={slots.bottoms} label="Bottoms" empty={!slots.bottoms} />
         </div>
-        <div className="flex flex-col gap-2.5 min-w-0">
+        <div className="flex flex-col gap-2 min-w-0">
           {rights.map((def) => (
             <GarmentFrame
               key={def.id}
@@ -427,7 +424,7 @@ function OutfitGridLayout({
           ))}
         </div>
       </div>
-      <div className="mt-2.5">
+      <div className="mt-2">
         <GarmentFrame item={slots.shoes} label="Shoes" compact empty={!slots.shoes} />
       </div>
     </div>
@@ -602,8 +599,8 @@ export function WardrobePairingCarousel({
 
   if (loading) {
     return (
-      <div className="px-5 mb-5">
-        <div className="mb-3">
+      <div className="mb-5">
+        <div className="mb-3 px-5">
           <h2 style={{ fontFamily: "var(--font-display)", fontSize: "1.15rem", color: "var(--foreground)", fontWeight: 700 }}>
             Mix & match
           </h2>
@@ -611,8 +608,8 @@ export function WardrobePairingCarousel({
             Loading your wardrobe…
           </p>
         </div>
-        <div className="mx-auto w-[80%] grid grid-cols-[1fr_0.72fr] gap-2.5">
-          <div className="flex flex-col gap-2.5">
+        <div className="w-full grid grid-cols-[1fr_0.72fr] gap-2">
+          <div className="flex flex-col gap-2">
             <div className="aspect-square animate-pulse rounded-2xl" style={{ background: "var(--muted)" }} />
             <div className="aspect-square animate-pulse rounded-2xl" style={{ background: "var(--muted)" }} />
           </div>
@@ -623,8 +620,8 @@ export function WardrobePairingCarousel({
   }
 
   return (
-    <div className="px-5 mb-5">
-      <div className="mb-3 flex items-end justify-between gap-3">
+    <div className="mb-5">
+      <div className="mb-3 flex items-end justify-between gap-3 px-5">
         <div>
           <h2 style={{ fontFamily: "var(--font-display)", fontSize: "1.15rem", color: "var(--foreground)", fontWeight: 700 }}>
             Mix & match
@@ -658,7 +655,7 @@ export function WardrobePairingCarousel({
                 <div key={outfits[i]?.name ?? i} className="min-w-0 flex-[0_0_100%]">
                   <OutfitGridLayout slots={slots} rightCategories={rightCategories} />
                   {(outfits[i]?.name || outfits[i]?.styleNotes) && (
-                    <div className="mx-auto w-[80%] mt-3 text-center">
+                    <div className="mt-3 px-5 text-center">
                       <p style={{ fontFamily: "var(--font-display)", fontWeight: 700, color: "var(--foreground)" }}>
                         {outfits[i]?.name}
                       </p>
@@ -673,29 +670,11 @@ export function WardrobePairingCarousel({
               ))}
             </div>
           </div>
-          {outfits.length > 1 && (
-            <div className="mt-3 flex items-center justify-center gap-1.5">
-              {outfits.map((outfit, i) => (
-                <button
-                  key={`${outfit.name}-${i}`}
-                  type="button"
-                  aria-label={`Outfit ${i + 1}`}
-                  onClick={() => outfitEmblaApi?.scrollTo(i)}
-                  className="rounded-full transition-all"
-                  style={{
-                    width: i === outfitIndex ? 18 : 6,
-                    height: 6,
-                    background: i === outfitIndex ? "var(--accent)" : "var(--secondary)",
-                  }}
-                />
-              ))}
-            </div>
-          )}
         </div>
       ) : (
-        <div className="mx-auto w-[80%]">
-          <div className="grid grid-cols-[1fr_0.72fr] gap-2.5 items-stretch">
-            <div className="flex flex-col gap-2.5 min-w-0">
+        <div className="w-full">
+          <div className="grid grid-cols-[1fr_0.72fr] gap-2 items-stretch">
+            <div className="flex flex-col gap-2 min-w-0">
               <CategorySwipeBox
                 label="Tops"
                 items={groups.tops}
@@ -713,7 +692,7 @@ export function WardrobePairingCarousel({
                 onToggleLock={() => handleToggleLock("bottoms")}
               />
             </div>
-            <div className="flex flex-col gap-2.5 min-w-0">
+            <div className="flex flex-col gap-2 min-w-0">
               {(rightCategories.length > 0
                 ? rightCategories
                 : [{ id: "accessories" as const, label: "Accessories" }]
@@ -732,7 +711,7 @@ export function WardrobePairingCarousel({
               ))}
             </div>
           </div>
-          <div className="mt-2.5">
+          <div className="mt-2">
             <CategorySwipeBox
               label="Shoes"
               items={groups.shoes}
@@ -747,12 +726,12 @@ export function WardrobePairingCarousel({
       )}
 
       {(tryOnError || generateError) && (
-        <p className="mt-3 text-xs" style={{ color: "var(--accent)", fontFamily: "var(--font-body)" }}>
+        <p className="mt-3 px-5 text-xs" style={{ color: "var(--accent)", fontFamily: "var(--font-body)" }}>
           {tryOnError || generateError}
         </p>
       )}
 
-      <div className="mt-4 flex gap-2.5">
+      <div className="mt-4 flex gap-2.5 px-5">
         <button
           type="button"
           onClick={() => void handleTryOn()}
@@ -810,7 +789,7 @@ export function WardrobePairingCarousel({
               Dressing…
             </>
           ) : outfitMode ? (
-            "Maybe not"
+            "Maybe not :("
           ) : (
             <>
               <Sparkles size={16} />

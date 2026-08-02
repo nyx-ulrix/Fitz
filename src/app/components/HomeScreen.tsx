@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
-import { Sun, Wind, Cloud, Sparkles, Users } from "lucide-react";
+import { Users } from "lucide-react";
 import { useAuth } from "../lib/AuthContext";
-import { useApp } from "../context/AppContext";
 import { useOutfitGeneration } from "../hooks/useOutfitGeneration";
 import { fetchWardrobe } from "../lib/fitzApi";
 import type { OutfitItem } from "../lib/types";
@@ -13,7 +12,6 @@ interface HomeScreenProps {
 
 export function HomeScreen({ onNavigate }: HomeScreenProps) {
   const { token, profile } = useAuth();
-  const { weather, weatherLoading, weatherError, refreshWeather } = useApp();
   const {
     outfits: apiOutfits,
     generating,
@@ -89,62 +87,6 @@ export function HomeScreen({ onNavigate }: HomeScreenProps) {
               </span>
             )}
           </button>
-        </div>
-      </div>
-
-      <div className="px-5 mb-4">
-        <div
-          className="rounded-2xl overflow-hidden"
-          style={{
-            background: "linear-gradient(135deg, var(--secondary) 0%, var(--accent) 100%)",
-            boxShadow: "0 4px 16px rgba(220,104,131,0.2)",
-          }}
-        >
-          <div className="flex items-center justify-between px-4 pt-3 pb-2">
-            <div className="flex items-center gap-3">
-              <div
-                className="w-10 h-10 rounded-full flex items-center justify-center"
-                style={{ background: "rgba(255,255,255,0.3)" }}
-              >
-                <Sun size={20} color="white" />
-              </div>
-              <div>
-                <p className="text-white" style={{ fontFamily: "var(--font-display)", fontSize: "1.5rem", fontWeight: 700, lineHeight: 1 }}>
-                  {weather?.temperature ?? (weatherLoading ? "…" : "—")}
-                </p>
-                <p className="text-xs mt-0.5" style={{ color: "rgba(255,255,255,0.85)", fontFamily: "var(--font-body)" }}>
-                  {weatherError
-                    ? "Could not refresh weather"
-                    : weather?.description ?? (weatherLoading ? "Loading weather…" : "Singapore weather")}
-                  {" · "}{weather?.location ?? "Singapore"}
-                </p>
-              </div>
-            </div>
-            <div className="flex flex-col gap-1 text-right">
-              <div className="flex items-center gap-1.5 justify-end">
-                <Wind size={11} color="rgba(255,255,255,0.8)" />
-                <span className="text-xs" style={{ color: "rgba(255,255,255,0.8)", fontFamily: "var(--font-body)" }}>{weather?.rainChance ?? "—"}</span>
-              </div>
-              <div className="flex items-center gap-1.5 justify-end">
-                <Cloud size={11} color="rgba(255,255,255,0.8)" />
-                <span className="text-xs" style={{ color: "rgba(255,255,255,0.8)", fontFamily: "var(--font-body)" }}>{weather?.humidity ?? "—"}</span>
-              </div>
-              <button type="button" onClick={() => void refreshWeather()} className="text-xs" style={{ color: "rgba(255,255,255,0.7)", fontFamily: "var(--font-body)" }}>
-                Refresh
-              </button>
-            </div>
-          </div>
-          <div
-            className="mx-3 mb-3 px-3 py-2 rounded-xl flex items-center gap-2"
-            style={{ background: "rgba(255,255,255,0.2)", backdropFilter: "blur(6px)" }}
-          >
-            <Sparkles size={12} color="white" style={{ flexShrink: 0 }} />
-            <p className="text-xs text-white" style={{ fontFamily: "var(--font-body)", lineHeight: 1.4 }}>
-              {weatherError
-                ? `${weatherError} Tap refresh to try again.`
-                : weather?.outfitAdvice ?? (weatherLoading ? "Loading clothing advice for today…" : "Light layers work well in Singapore's humidity.")}
-            </p>
-          </div>
         </div>
       </div>
 
