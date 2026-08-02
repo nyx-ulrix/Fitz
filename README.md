@@ -1,8 +1,122 @@
 # Fitz
 
-**Fitz** is a personal wardrobe and styling app. Upload your clothes, get colour analysis from a photo, mix and match outfits, ask AI to dress you for the weather, and virtually try looks on.
+**Live app:** [https://fitz-bay.vercel.app](https://fitz-bay.vercel.app)  
+**Demo:** [https://youtube.com/shorts/G7IjoVkLWKU](https://youtube.com/shorts/G7IjoVkLWKU)
 
-**Live:** [https://fitz-bay.vercel.app](https://fitz-bay.vercel.app)
+---
+
+## Summary
+
+Fitz is a mobile-first AI wardrobe and styling assistant that helps users decide what to wear using their real clothes. Users digitize their wardrobe, receive a personalized colour profile from a photo, and assemble outfits on a visual mix-and-match grid. Fitz then generates outfit suggestions based on the user’s wardrobe, colour profile, and live weather conditions, and enables virtual try-on using AI.
+
+Unlike fashion discovery apps, Fitz focuses on practical daily decisions: what to wear today given what you already own. The system combines structured wardrobe data, on-device interaction design, and multiple AI services (Google Gemini for colour analysis and Agnes AI for outfit generation and try-on) to deliver grounded, personalized recommendations.
+
+---
+
+## Project writeup
+
+Fitz is a mobile-first web application that transforms a user’s physical wardrobe into an interactive, intelligent styling system. The core problem it addresses is decision friction: most people own many clothes but struggle to consistently assemble outfits that match their personal colouring, context, and weather conditions. Existing solutions focus on inspiration (feeds, influencers) rather than decision support using what the user already owns.
+
+Fitz reframes this as a systems problem: combine structured wardrobe data, user-specific attributes, and contextual inputs to generate actionable outfit recommendations.
+
+### Problem and motivation
+
+- Users experience daily friction deciding what to wear despite having sufficient clothing.
+- Existing fashion apps emphasize content discovery rather than utility.
+- Outfit recommendations rarely consider three critical constraints together:
+  - The user’s actual wardrobe.
+  - Personal colour compatibility.
+  - Real-world weather conditions.
+
+Fitz is designed to solve a constrained decision problem rather than a discovery problem.
+
+### Solution overview
+
+Fitz provides four tightly integrated capabilities:
+
+- **Digital wardrobe management:** Users upload and categorize clothing items into a structured closet.
+- **Colour profiling:** A user photo is analyzed to generate a personalized colour and styling profile.
+- **Visual outfit construction:** A grid-based interface allows users to mix and match outfits interactively.
+- **AI-assisted styling:** The system generates complete outfits and supports virtual try-on.
+
+The application is optimized for mobile usage (approximately 480px width) to reflect real-world usage patterns when choosing outfits.
+
+### Core user flow
+
+- **Onboarding:**
+  - Users create an account and upload a full-body photo.
+  - Google Gemini analyzes the image to generate a colour profile (undertone, recommended colours, styling notes).
+- **Wardrobe setup:**
+  - Users upload clothing items via photos or manual input.
+  - Items are categorized and stored in Supabase.
+- **Daily usage (Home):**
+  - Users interact with a mix-and-match grid of clothing categories.
+  - They can swipe through items, lock specific pieces, and assemble outfits.
+- **AI interaction:**
+  - “Dress me” generates complete outfits using Agnes AI, based on wardrobe, locks, colour profile, and weather.
+  - “Try it on” generates a visual composite of the user wearing the selected outfit.
+- **Social coordination:**
+  - Style Jams allow users to plan outfits collaboratively for events.
+
+### Technical architecture
+
+Fitz uses a modular AI architecture where each model is responsible for a specific task:
+
+- **Google Gemini:**
+  - Colour profile generation from user images.
+  - Clothing classification validation when items are recategorized.
+  - Constrained to avoid inferring sensitive attributes (e.g., race or identity).
+  - Free-tier AI Studio path only (allowlisted Flash models; no Vertex / paid fallback).
+- **Agnes AI:**
+  - Outfit generation using structured wardrobe inputs.
+  - Image-based virtual try-on generation.
+- **Open-Meteo API:**
+  - Provides real-time weather context (temperature, humidity, precipitation).
+  - Integrated into outfit recommendation prompts.
+- **Supabase:**
+  - Authentication (email/password).
+  - Storage of wardrobe items, user profiles, and Style Jams.
+- **Client-side (browser):**
+  - Local storage caches outfit selections, locks, and generated looks.
+  - Ensures continuity of the styling interface across sessions.
+
+This separation ensures reliability: non-generative features (wardrobe, browsing, colour profile) remain functional even if generative AI services are unavailable. When Agnes is down, the app surfaces a clear status banner and disables Dress me / Try it on.
+
+### Key design decisions
+
+- **Constraint-based AI:** Outfit generation is grounded strictly in the user’s wardrobe rather than external catalogs.
+- **Mobile-first interaction model:** Swipe-based outfit construction reduces friction and mirrors real decision behavior.
+- **AI modularization:** Different models are used for perception (Gemini) and generation (Agnes) to improve control and cost efficiency.
+- **Graceful degradation:** Core functionality remains available when AI services fail (e.g., Agnes downtime handling).
+- **Privacy-aware prompting:** Image analysis avoids sensitive inference beyond visible styling attributes.
+
+### What makes it novel
+
+- Combines three rarely integrated dimensions: personal colour analysis, owned wardrobe constraints, and live weather context.
+- Treats outfit selection as an interactive system rather than a recommendation feed.
+- Introduces a hybrid UX: deterministic control (mix-and-match grid) plus optional AI generation.
+- Maintains a clear separation between analysis (Gemini) and generation (Agnes), improving transparency and robustness.
+
+### Current status
+
+- Fully functional mobile web application:
+  - **Live:** [https://fitz-bay.vercel.app](https://fitz-bay.vercel.app)
+  - **Demo:** [https://youtube.com/shorts/G7IjoVkLWKU](https://youtube.com/shorts/G7IjoVkLWKU)
+- Core features implemented:
+  - Authentication and onboarding.
+  - Wardrobe management with image uploads.
+  - Mix-and-match outfit grid.
+  - AI outfit generation and try-on.
+  - Weather-aware recommendations.
+  - Style Jams (event coordination).
+  - Downloadable React source package from Profile settings.
+
+### Future work
+
+- Improved multi-user outfit coordination in Style Jams (shared wardrobe-aware suggestions).
+- Enhanced garment segmentation and layering realism in try-on.
+- Recommendation learning from past outfits and usage patterns.
+- Integration with purchase suggestions only when gaps are identified in the wardrobe.
 
 ---
 
