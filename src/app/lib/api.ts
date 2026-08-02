@@ -82,6 +82,9 @@ export const api = {
   updateJam: (token: string, id: string, updates: object) =>
     request(`/jams/${id}`, { method: "PUT", body: JSON.stringify(updates) }, token),
 
+  deleteJam: (token: string, id: string) =>
+    request(`/jams/${id}`, { method: "DELETE" }, token),
+
   uploadClothingImage: async (token: string, file: File) => {
     const formData = new FormData();
     formData.append("file", file);

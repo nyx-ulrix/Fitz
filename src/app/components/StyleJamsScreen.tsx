@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { Users, Plus, Link, Sparkles, Copy, Check, Edit3, Calendar, MapPin, Palette, ChevronRight, ArrowLeft, Share2, RefreshCw } from "lucide-react";
+import { Users, Link, Sparkles, Copy, Check, Edit3, Calendar, MapPin, Palette, ChevronRight, ArrowLeft, Share2, RefreshCw, Trash2, X } from "lucide-react";
 import { motion, AnimatePresence } from "motion/react";
 import { useAuth } from "../lib/AuthContext";
 import { api } from "../lib/api";
@@ -17,6 +17,14 @@ const STYLE_VIBES = [
 
 type CreateStep = "details" | "vibe" | "invite" | "done";
 
+type JamEditForm = {
+  eventName: string;
+  date: string;
+  location: string;
+  prompt: string;
+  vibe: string;
+};
+
 export function StyleJamsScreen() {
   const { token, profile } = useAuth();
 
@@ -26,40 +34,122 @@ export function StyleJamsScreen() {
   const [activeJam, setActiveJam]   = useState<any | null>(null);
   const [loading, setLoading]       = useState(true);
   const [copied, setCopied]         = useState(false);
-  const [editingPrompt, setEditingPrompt] = useState(false);
-  const [promptText, setPromptText] = useState("");
+  const [editing, setEditing]       = useState(false);
+  const [editForm, setEditForm]     = useState<JamEditForm>({
+    eventName: "",
+    date: "",
+    location: "",
+    prompt: "",
+    vibe: "",
+  });
   const [joinCode, setJoinCode]     = useState("");
   const [joinError, setJoinError]   = useState("");
   const [submitting, setSubmitting] = useState(false);
+  const [deleting, setDeleting]     = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [actionError, setActionError] = useState("");
   const [newJam, setNewJam]         = useState({ eventName: "", date: "", location: "", prompt: "", vibe: "", code: "" });
 
   const STEP_LABELS: CreateStep[] = ["details", "vibe", "invite", "done"];
   const stepIndex = STEP_LABELS.indexOf(createStep);
+  const isHost = Boolean(activeJam && profile?.id && activeJam.hostId === profile.id);
 
-  const fetchJams = async () => {
+  const fetchJams = async (preferJamId?: string | null) => {
     if (!token) return;
     try {
-      const { jams: data } = await api.getJams(token);
-      setJams(data ?? []);
-      if (data?.length > 0) { setActiveJam(data[0]); setPromptText(data[0].prompt ?? ""); }
+      const { jams: data } = await api.getJams(token) as { jams?: any[] };
+      const list = data ?? [];
+      setJams(list);
+      if (list.length === 0) {
+        setActiveJam(null);
+        return;
+      }
+      const preferred =
+        (preferJamId && list.find((jam) => jam.id === preferJamId)) ||
+        null;
+      if (preferred) setActiveJam(preferred);
     } catch (e) { console.log("Fetch jams error:", e); }
     finally { setLoading(false); }
   };
 
-  useEffect(() => { fetchJams(); }, [token]);
+  useEffect(() => { void fetchJams(); }, [token]);
+
+  const openJam = (jam: any) => {
+    setActiveJam(jam);
+    setEditing(false);
+    setConfirmDelete(false);
+    setActionError("");
+    setEditForm({
+      eventName: jam.eventName ?? "",
+      date: jam.date ?? "",
+      location: jam.location ?? "",
+      prompt: jam.prompt ?? "",
+      vibe: jam.vibe ?? "",
+    });
+  };
+
+  const closeJamDetail = () => {
+    setActiveJam(null);
+    setEditing(false);
+    setConfirmDelete(false);
+    setActionError("");
+  };
 
   const copyCode = (code: string) => {
     navigator.clipboard.writeText(code).catch(() => {});
     setCopied(true); setTimeout(() => setCopied(false), 2000);
   };
 
-  const savePrompt = async () => {
-    if (!token || !activeJam) return;
-    setEditingPrompt(false);
+  const startEditing = () => {
+    if (!activeJam) return;
+    setEditForm({
+      eventName: activeJam.eventName ?? "",
+      date: activeJam.date ?? "",
+      location: activeJam.location ?? "",
+      prompt: activeJam.prompt ?? "",
+      vibe: activeJam.vibe ?? "",
+    });
+    setEditing(true);
+    setConfirmDelete(false);
+    setActionError("");
+  };
+
+  const saveJam = async () => {
+    if (!token || !activeJam || !editForm.eventName.trim()) return;
+    setSubmitting(true);
+    setActionError("");
     try {
-      const { jam } = await api.updateJam(token, activeJam.id, { prompt: promptText });
+      const { jam } = await api.updateJam(token, activeJam.id, {
+        eventName: editForm.eventName.trim(),
+        date: editForm.date,
+        location: editForm.location,
+        prompt: editForm.prompt,
+        vibe: editForm.vibe,
+      }) as { jam: any };
       setActiveJam(jam);
-    } catch (e) { console.log("Update prompt error:", e); }
+      setJams((prev) => prev.map((entry) => (entry.id === jam.id ? jam : entry)));
+      setEditing(false);
+    } catch (e: any) {
+      setActionError(e?.message ?? "Could not save jam");
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const deleteJam = async () => {
+    if (!token || !activeJam) return;
+    setDeleting(true);
+    setActionError("");
+    try {
+      await api.deleteJam(token, activeJam.id);
+      setJams((prev) => prev.filter((jam) => jam.id !== activeJam.id));
+      closeJamDetail();
+    } catch (e: any) {
+      setActionError(e?.message ?? "Could not delete jam");
+      setConfirmDelete(false);
+    } finally {
+      setDeleting(false);
+    }
   };
 
   const advanceStep = async () => {
@@ -68,10 +158,10 @@ export function StyleJamsScreen() {
     if (createStep === "invite") {
       setSubmitting(true);
       try {
-        const { jam } = await api.createJam(token!, { eventName: newJam.eventName, date: newJam.date, location: newJam.location, prompt: newJam.prompt, vibe: newJam.vibe });
+        const { jam } = await api.createJam(token!, { eventName: newJam.eventName, date: newJam.date, location: newJam.location, prompt: newJam.prompt, vibe: newJam.vibe }) as { jam: any };
         setNewJam(j => ({ ...j, code: jam.code }));
         setCreateStep("done");
-        await fetchJams();
+        await fetchJams(jam.id);
       } catch (e) { console.log("Create jam error:", e); }
       finally { setSubmitting(false); }
     }
@@ -81,9 +171,10 @@ export function StyleJamsScreen() {
     if (!joinCode.trim() || !token) return;
     setSubmitting(true); setJoinError("");
     try {
-      await api.joinJam(token, joinCode.trim());
-      await fetchJams();
+      const { jam } = await api.joinJam(token, joinCode.trim()) as { jam: any };
+      await fetchJams(jam?.id);
       setTab("active");
+      if (jam) openJam(jam);
     } catch (e: any) { setJoinError(e.message ?? "Jam not found"); }
     finally { setSubmitting(false); }
   };
@@ -92,6 +183,7 @@ export function StyleJamsScreen() {
     setCreateStep("details");
     setNewJam({ eventName: "", date: "", location: "", prompt: "", vibe: "", code: "" });
     setTab("active");
+    if (jams[0]) openJam(jams[0]);
   };
 
   const canAdvance =
@@ -100,17 +192,15 @@ export function StyleJamsScreen() {
 
   return (
     <div className="flex flex-col pb-8">
-      {/* Header */}
       <div className="px-5 pt-6 pb-4">
         <h1 style={{ fontFamily: "var(--font-display)", fontSize: "1.75rem", fontWeight: 700, color: "var(--foreground)" }}>Style Jams</h1>
         <p className="text-sm mt-0.5" style={{ color: "var(--muted-foreground)", fontFamily: "var(--font-body)" }}>Coordinate looks with your crew</p>
       </div>
 
-      {/* Tabs */}
       <div className="px-5 mb-5">
         <div className="flex rounded-2xl p-1" style={{ background: "var(--card)", border: "1px solid var(--border)" }}>
           {(["active", "create", "join"] as const).map(t => (
-            <button key={t} onClick={() => { setTab(t); if (t === "create") setCreateStep("details"); }}
+            <button key={t} onClick={() => { setTab(t); if (t === "create") setCreateStep("details"); if (t === "active") closeJamDetail(); }}
               className="flex-1 py-2 rounded-xl text-xs capitalize transition-all"
               style={{ background: tab === t ? "var(--primary)" : "transparent", color: tab === t ? "var(--primary-foreground)" : "var(--muted-foreground)", fontFamily: "var(--font-body)", fontWeight: tab === t ? 600 : 400 }}>
               {t === "active" ? "My Jams" : t === "create" ? "Create" : "Join"}
@@ -120,12 +210,11 @@ export function StyleJamsScreen() {
       </div>
 
       <AnimatePresence mode="wait">
-        {/* ── MY JAMS ── */}
         {tab === "active" && (
           <motion.div key="active" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
             {loading ? (
               <div className="flex justify-center py-16"><RefreshCw size={24} style={{ color: "var(--accent)", animation: "spin 1s linear infinite" }} /></div>
-            ) : !activeJam ? (
+            ) : jams.length === 0 ? (
               <div className="flex flex-col items-center py-16 px-8 text-center gap-3">
                 <span style={{ fontSize: "2.5rem" }}>🎉</span>
                 <p style={{ fontFamily: "var(--font-display)", fontSize: "1.1rem", color: "var(--foreground)" }}>No active jams yet</p>
@@ -134,23 +223,31 @@ export function StyleJamsScreen() {
                   Create a Jam
                 </button>
               </div>
-            ) : (
+            ) : activeJam ? (
               <div className="px-5">
-                <div className="rounded-3xl overflow-hidden" style={{ background: "var(--card)", boxShadow: "0 4px 24px rgba(169,139,227,0.2)", border: "1.5px solid var(--border)" }}>
-                  {/* Gradient header */}
+                <button
+                  type="button"
+                  onClick={closeJamDetail}
+                  className="mb-3 flex items-center gap-1.5 text-sm"
+                  style={{ color: "var(--muted-foreground)", fontFamily: "var(--font-body)" }}
+                >
+                  <ArrowLeft size={16} /> All jams
+                </button>
+
+                <div className="rounded-3xl overflow-hidden" style={{ background: "var(--card)", boxShadow: "0 4px 24px rgba(12,5,6,0.08)", border: "1.5px solid var(--border)" }}>
                   <div className="p-4" style={{ background: "linear-gradient(135deg, var(--accent), var(--secondary))" }}>
-                    <div className="flex items-start justify-between">
-                      <div>
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="min-w-0">
                         <span className="text-xs px-2 py-0.5 rounded-full" style={{ background: "rgba(255,255,255,0.25)", color: "white", fontFamily: "var(--font-body)" }}>
-                          Active · {activeJam.hostId === profile?.id ? "Host" : "Member"}
+                          {isHost ? "Host" : "Member"}
                         </span>
                         <h2 className="mt-1" style={{ fontFamily: "var(--font-display)", fontSize: "1.15rem", color: "white", fontWeight: 700 }}>{activeJam.eventName}</h2>
-                        <div className="flex items-center gap-3 mt-1.5">
+                        <div className="flex flex-wrap items-center gap-3 mt-1.5">
                           {activeJam.date && <div className="flex items-center gap-1"><Calendar size={11} color="rgba(255,255,255,0.8)" /><span className="text-xs" style={{ color: "rgba(255,255,255,0.8)", fontFamily: "var(--font-body)" }}>{activeJam.date}</span></div>}
                           {activeJam.location && <div className="flex items-center gap-1"><MapPin size={11} color="rgba(255,255,255,0.8)" /><span className="text-xs" style={{ color: "rgba(255,255,255,0.8)", fontFamily: "var(--font-body)" }}>{activeJam.location}</span></div>}
                         </div>
                       </div>
-                      <button className="flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs"
+                      <button type="button" className="flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs flex-shrink-0"
                         style={{ background: "rgba(255,255,255,0.2)", color: "white", fontFamily: "var(--font-body)", backdropFilter: "blur(8px)" }}
                         onClick={() => copyCode(activeJam.code)}>
                         {copied ? <Check size={11} /> : <Copy size={11} />} {activeJam.code}
@@ -170,75 +267,211 @@ export function StyleJamsScreen() {
                     </div>
                   </div>
 
-                  {/* Editable prompt */}
-                  <div className="p-4" style={{ borderBottom: "1px solid var(--border)" }}>
-                    <div className="flex items-start justify-between gap-2">
-                      <div className="flex-1">
-                        <p className="text-xs mb-1" style={{ color: "var(--muted-foreground)", fontFamily: "var(--font-body)" }}>Event Prompt</p>
-                        {editingPrompt ? (
-                          <input autoFocus value={promptText} onChange={e => setPromptText(e.target.value)} onBlur={savePrompt}
-                            className="w-full text-sm bg-transparent outline-none border-b"
-                            style={{ color: "var(--foreground)", fontFamily: "var(--font-display)", fontStyle: "italic", borderColor: "var(--accent)", paddingBottom: 2 }} />
-                        ) : (
-                          <p style={{ fontFamily: "var(--font-display)", fontSize: "0.95rem", color: "var(--foreground)", fontStyle: "italic" }}>"{promptText || "No prompt set"}"</p>
-                        )}
+                  {editing && isHost ? (
+                    <div className="p-4 flex flex-col gap-3">
+                      <div className="flex items-center justify-between">
+                        <p style={{ fontFamily: "var(--font-display)", fontWeight: 700, color: "var(--foreground)" }}>Edit event</p>
+                        <button type="button" onClick={() => setEditing(false)} className="w-8 h-8 rounded-full flex items-center justify-center" style={{ background: "var(--background)", border: "1px solid var(--border)" }}>
+                          <X size={14} style={{ color: "var(--foreground)" }} />
+                        </button>
                       </div>
-                      <button onClick={() => setEditingPrompt(true)}><Edit3 size={14} style={{ color: "var(--muted-foreground)" }} /></button>
-                    </div>
-                  </div>
-
-                  {/* Member status */}
-                  <div className="p-4">
-                    <p className="text-xs mb-3" style={{ color: "var(--muted-foreground)", fontFamily: "var(--font-body)" }}>Member status</p>
-                    <div className="flex flex-col gap-2">
-                      {(activeJam.members ?? []).map((m: any) => (
-                        <div key={m.userId} className="flex items-center gap-3">
-                          <div className="w-8 h-8 rounded-full overflow-hidden flex-shrink-0" style={{ border: "2px solid var(--accent)", background: "var(--accent)" }}>
-                            {m.avatar ? <img src={m.avatar} alt={m.name} className="w-full h-full object-cover" /> : <div className="w-full h-full flex items-center justify-center text-white text-xs font-bold">{m.name?.[0]}</div>}
-                          </div>
-                          <div className="flex-1">
-                            <p className="text-xs" style={{ fontFamily: "var(--font-body)", fontWeight: 600, color: "var(--foreground)" }}>{m.name}</p>
-                            <p className="text-xs" style={{ color: "var(--muted-foreground)", fontFamily: "var(--font-body)" }}>{m.items ?? 0} items</p>
-                          </div>
-                          <span className="text-xs px-2 py-0.5 rounded-full"
-                            style={{ background: m.status === "host" ? "var(--accent)" : m.status === "ready" ? "#dcfce7" : "var(--muted)", color: m.status === "host" ? "white" : m.status === "ready" ? "#16a34a" : "var(--muted-foreground)", fontFamily: "var(--font-body)", fontWeight: 600 }}>
-                            {m.status === "host" ? "Host" : m.status === "ready" ? "Ready" : "Pending"}
-                          </span>
+                      {[
+                        { label: "Event Name *", key: "eventName" as const, type: "text", placeholder: "Event name" },
+                        { label: "Date", key: "date" as const, type: "date", placeholder: "" },
+                        { label: "Location", key: "location" as const, type: "text", placeholder: "Location" },
+                      ].map(({ label, key, type, placeholder }) => (
+                        <div key={key} className="rounded-2xl p-3" style={{ background: "var(--background)", border: "1.5px solid var(--border)" }}>
+                          <p className="text-xs mb-1.5" style={{ color: "var(--muted-foreground)", fontFamily: "var(--font-body)", fontWeight: 600, textTransform: "uppercase", letterSpacing: "0.06em" }}>{label}</p>
+                          <input
+                            type={type}
+                            placeholder={placeholder}
+                            value={editForm[key]}
+                            onChange={(e) => setEditForm((prev) => ({ ...prev, [key]: e.target.value }))}
+                            className="w-full bg-transparent outline-none text-sm"
+                            style={{ color: "var(--foreground)", fontFamily: "var(--font-body)" }}
+                          />
                         </div>
                       ))}
-                    </div>
-                  </div>
-                </div>
-
-                {/* Other jams list */}
-                {jams.length > 1 && (
-                  <div className="mt-4">
-                    <p className="text-xs mb-2" style={{ color: "var(--muted-foreground)", fontFamily: "var(--font-body)", textTransform: "uppercase", letterSpacing: "0.06em" }}>Other Jams</p>
-                    {jams.slice(1).map((jam: any) => (
-                      <button key={jam.id} onClick={() => { setActiveJam(jam); setPromptText(jam.prompt ?? ""); }}
-                        className="w-full flex items-center gap-3 p-3 rounded-2xl mb-2 text-left"
-                        style={{ background: "var(--card)", border: "1px solid var(--border)" }}>
-                        <div className="w-8 h-8 rounded-full flex items-center justify-center flex-shrink-0" style={{ background: "var(--secondary)" }}>
-                          <Users size={14} style={{ color: "var(--foreground)" }} />
+                      <div className="rounded-2xl p-3" style={{ background: "var(--background)", border: "1.5px solid var(--border)" }}>
+                        <p className="text-xs mb-1.5" style={{ color: "var(--muted-foreground)", fontFamily: "var(--font-body)", fontWeight: 600, textTransform: "uppercase", letterSpacing: "0.06em" }}>Style Prompt</p>
+                        <textarea
+                          rows={3}
+                          value={editForm.prompt}
+                          onChange={(e) => setEditForm((prev) => ({ ...prev, prompt: e.target.value }))}
+                          className="w-full bg-transparent outline-none text-sm resize-none"
+                          style={{ color: "var(--foreground)", fontFamily: "var(--font-body)", lineHeight: 1.5 }}
+                        />
+                      </div>
+                      <div>
+                        <p className="text-xs mb-2" style={{ color: "var(--muted-foreground)", fontFamily: "var(--font-body)", fontWeight: 600, textTransform: "uppercase", letterSpacing: "0.06em" }}>Vibe</p>
+                        <div className="grid grid-cols-2 gap-2">
+                          {STYLE_VIBES.map((vibe) => {
+                            const selected = editForm.vibe === vibe.id;
+                            return (
+                              <button
+                                key={vibe.id}
+                                type="button"
+                                onClick={() => setEditForm((prev) => ({ ...prev, vibe: vibe.id }))}
+                                className="p-3 rounded-2xl text-left"
+                                style={{
+                                  background: selected ? "var(--primary)" : "var(--background)",
+                                  border: `1.5px solid ${selected ? "var(--primary)" : "var(--border)"}`,
+                                  color: selected ? "var(--primary-foreground)" : "var(--foreground)",
+                                  fontFamily: "var(--font-body)",
+                                  fontWeight: 600,
+                                  fontSize: "0.85rem",
+                                }}
+                              >
+                                {vibe.emoji} {vibe.label}
+                              </button>
+                            );
+                          })}
                         </div>
-                        <div className="flex-1 min-w-0">
-                          <p className="text-sm truncate" style={{ fontFamily: "var(--font-body)", fontWeight: 600, color: "var(--foreground)" }}>{jam.eventName}</p>
-                          <p className="text-xs" style={{ color: "var(--muted-foreground)", fontFamily: "var(--font-body)" }}>{jam.members?.length ?? 1} members · {jam.code}</p>
-                        </div>
-                        <ChevronRight size={14} style={{ color: "var(--muted-foreground)" }} />
+                      </div>
+                      {actionError && <p className="text-xs" style={{ color: "var(--accent)", fontFamily: "var(--font-body)" }}>{actionError}</p>}
+                      <button
+                        type="button"
+                        onClick={() => void saveJam()}
+                        disabled={submitting || !editForm.eventName.trim()}
+                        className="w-full py-3.5 rounded-2xl text-sm flex items-center justify-center gap-2"
+                        style={{
+                          background: submitting || !editForm.eventName.trim() ? "var(--muted)" : "var(--primary)",
+                          color: submitting || !editForm.eventName.trim() ? "var(--muted-foreground)" : "var(--primary-foreground)",
+                          fontFamily: "var(--font-body)",
+                          fontWeight: 700,
+                        }}
+                      >
+                        {submitting ? <><RefreshCw size={14} className="animate-spin" /> Saving…</> : "Save changes"}
                       </button>
-                    ))}
-                  </div>
-                )}
+                    </div>
+                  ) : (
+                    <>
+                      <div className="p-4" style={{ borderBottom: "1px solid var(--border)" }}>
+                        <p className="text-xs mb-1" style={{ color: "var(--muted-foreground)", fontFamily: "var(--font-body)" }}>Event Prompt</p>
+                        <p style={{ fontFamily: "var(--font-display)", fontSize: "0.95rem", color: "var(--foreground)", fontStyle: "italic" }}>
+                          "{activeJam.prompt || "No prompt set"}"
+                        </p>
+                        {activeJam.vibe && (
+                          <p className="text-xs mt-2" style={{ color: "var(--muted-foreground)", fontFamily: "var(--font-body)" }}>
+                            Vibe: {STYLE_VIBES.find((v) => v.id === activeJam.vibe)?.emoji} {STYLE_VIBES.find((v) => v.id === activeJam.vibe)?.label ?? activeJam.vibe}
+                          </p>
+                        )}
+                      </div>
+
+                      <div className="p-4" style={{ borderBottom: isHost ? "1px solid var(--border)" : undefined }}>
+                        <p className="text-xs mb-3" style={{ color: "var(--muted-foreground)", fontFamily: "var(--font-body)" }}>Member status</p>
+                        <div className="flex flex-col gap-2">
+                          {(activeJam.members ?? []).map((m: any) => (
+                            <div key={m.userId} className="flex items-center gap-3">
+                              <div className="w-8 h-8 rounded-full overflow-hidden flex-shrink-0" style={{ border: "2px solid var(--accent)", background: "var(--accent)" }}>
+                                {m.avatar ? <img src={m.avatar} alt={m.name} className="w-full h-full object-cover" /> : <div className="w-full h-full flex items-center justify-center text-white text-xs font-bold">{m.name?.[0]}</div>}
+                              </div>
+                              <div className="flex-1">
+                                <p className="text-xs" style={{ fontFamily: "var(--font-body)", fontWeight: 600, color: "var(--foreground)" }}>{m.name}</p>
+                                <p className="text-xs" style={{ color: "var(--muted-foreground)", fontFamily: "var(--font-body)" }}>{m.items ?? 0} items</p>
+                              </div>
+                              <span className="text-xs px-2 py-0.5 rounded-full"
+                                style={{ background: m.status === "host" ? "var(--accent)" : m.status === "ready" ? "#dcfce7" : "var(--muted)", color: m.status === "host" ? "white" : m.status === "ready" ? "#16a34a" : "var(--muted-foreground)", fontFamily: "var(--font-body)", fontWeight: 600 }}>
+                                {m.status === "host" ? "Host" : m.status === "ready" ? "Ready" : "Pending"}
+                              </span>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+
+                      {isHost && (
+                        <div className="p-4 flex flex-col gap-2.5">
+                          {actionError && <p className="text-xs" style={{ color: "var(--accent)", fontFamily: "var(--font-body)" }}>{actionError}</p>}
+                          <button
+                            type="button"
+                            onClick={startEditing}
+                            className="w-full py-3 rounded-2xl text-sm flex items-center justify-center gap-2"
+                            style={{ background: "var(--primary)", color: "var(--primary-foreground)", fontFamily: "var(--font-body)", fontWeight: 700 }}
+                          >
+                            <Edit3 size={15} /> Edit event
+                          </button>
+                          {confirmDelete ? (
+                            <div className="rounded-2xl p-3 flex flex-col gap-2" style={{ background: "var(--background)", border: "1.5px solid var(--border)" }}>
+                              <p className="text-sm" style={{ color: "var(--foreground)", fontFamily: "var(--font-body)" }}>
+                                Delete “{activeJam.eventName}”? This can’t be undone.
+                              </p>
+                              <div className="flex gap-2">
+                                <button
+                                  type="button"
+                                  onClick={() => setConfirmDelete(false)}
+                                  className="flex-1 py-2.5 rounded-xl text-sm"
+                                  style={{ background: "var(--card)", border: "1px solid var(--border)", color: "var(--foreground)", fontFamily: "var(--font-body)", fontWeight: 600 }}
+                                >
+                                  Cancel
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => void deleteJam()}
+                                  disabled={deleting}
+                                  className="flex-1 py-2.5 rounded-xl text-sm flex items-center justify-center gap-1.5"
+                                  style={{ background: "var(--accent)", color: "white", fontFamily: "var(--font-body)", fontWeight: 700 }}
+                                >
+                                  {deleting ? <RefreshCw size={14} className="animate-spin" /> : <Trash2 size={14} />}
+                                  {deleting ? "Deleting…" : "Delete"}
+                                </button>
+                              </div>
+                            </div>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={() => setConfirmDelete(true)}
+                              className="w-full py-3 rounded-2xl text-sm flex items-center justify-center gap-2"
+                              style={{ background: "var(--card)", border: "1.5px solid var(--border)", color: "var(--accent)", fontFamily: "var(--font-body)", fontWeight: 700 }}
+                            >
+                              <Trash2 size={15} /> Delete jam
+                            </button>
+                          )}
+                        </div>
+                      )}
+                    </>
+                  )}
+                </div>
+              </div>
+            ) : (
+              <div className="px-5">
+                <p className="text-xs mb-2" style={{ color: "var(--muted-foreground)", fontFamily: "var(--font-body)", textTransform: "uppercase", letterSpacing: "0.06em" }}>
+                  Your events
+                </p>
+                <div className="flex flex-col gap-2.5">
+                  {jams.map((jam: any) => (
+                    <button
+                      key={jam.id}
+                      type="button"
+                      onClick={() => openJam(jam)}
+                      className="w-full flex items-center gap-3 p-3.5 rounded-2xl text-left"
+                      style={{ background: "var(--card)", border: "1.5px solid var(--border)" }}
+                    >
+                      <div
+                        className="w-11 h-11 rounded-2xl flex items-center justify-center flex-shrink-0"
+                        style={{ background: "linear-gradient(135deg, var(--accent), var(--secondary))" }}
+                      >
+                        <Users size={18} color="white" />
+                      </div>
+                      <div className="flex-1 min-w-0">
+                        <p className="text-sm truncate" style={{ fontFamily: "var(--font-body)", fontWeight: 700, color: "var(--foreground)" }}>
+                          {jam.eventName}
+                        </p>
+                        <p className="text-xs mt-0.5" style={{ color: "var(--muted-foreground)", fontFamily: "var(--font-body)" }}>
+                          {jam.date ? `${jam.date} · ` : ""}
+                          {jam.members?.length ?? 1} member{(jam.members?.length ?? 1) !== 1 ? "s" : ""} · {jam.code}
+                        </p>
+                      </div>
+                      <ChevronRight size={16} style={{ color: "var(--muted-foreground)", flexShrink: 0 }} />
+                    </button>
+                  ))}
+                </div>
               </div>
             )}
           </motion.div>
         )}
 
-        {/* ── CREATE ── */}
         {tab === "create" && (
           <motion.div key="create" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="px-5">
-            {/* Progress */}
             <div className="flex items-center gap-2 mb-6">
               {["Details", "Vibe", "Invite", "Done"].map((label, i) => (
                 <div key={label} className="flex items-center gap-2 flex-1">
@@ -255,7 +488,6 @@ export function StyleJamsScreen() {
             </div>
 
             <AnimatePresence mode="wait">
-              {/* Step 1 — Details */}
               {createStep === "details" && (
                 <motion.div key="details" initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -20 }} className="flex flex-col gap-3">
                   <h2 style={{ fontFamily: "var(--font-display)", fontSize: "1.2rem", color: "var(--foreground)", marginBottom: 4 }}>Event Details</h2>
@@ -288,7 +520,6 @@ export function StyleJamsScreen() {
                 </motion.div>
               )}
 
-              {/* Step 2 — Vibe */}
               {createStep === "vibe" && (
                 <motion.div key="vibe" initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -20 }} className="flex flex-col gap-4">
                   <div>
@@ -310,14 +541,13 @@ export function StyleJamsScreen() {
                 </motion.div>
               )}
 
-              {/* Step 3 — Invite */}
               {createStep === "invite" && (
                 <motion.div key="invite" initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -20 }} className="flex flex-col gap-4">
                   <div>
                     <h2 style={{ fontFamily: "var(--font-display)", fontSize: "1.2rem", color: "var(--foreground)" }}>Invite Your Crew</h2>
                     <p className="text-xs mt-1" style={{ color: "var(--muted-foreground)", fontFamily: "var(--font-body)" }}>A unique code is generated when you create the jam</p>
                   </div>
-                  <div className="p-4 rounded-2xl" style={{ background: "linear-gradient(135deg, var(--accent), var(--secondary))", boxShadow: "0 6px 20px rgba(169,139,227,0.3)" }}>
+                  <div className="p-4 rounded-2xl" style={{ background: "linear-gradient(135deg, var(--accent), var(--secondary))", boxShadow: "0 6px 20px rgba(220,104,131,0.3)" }}>
                     <p className="text-xs text-white mb-1" style={{ fontFamily: "var(--font-body)", opacity: 0.8 }}>Your Jam</p>
                     <p className="text-white" style={{ fontFamily: "var(--font-display)", fontSize: "1.1rem", fontWeight: 700 }}>{newJam.eventName || "Untitled Event"}</p>
                     {newJam.date && <div className="flex items-center gap-1.5 mt-1"><Calendar size={11} color="rgba(255,255,255,0.8)" /><span className="text-xs" style={{ color: "rgba(255,255,255,0.8)", fontFamily: "var(--font-body)" }}>{newJam.date}</span></div>}
@@ -337,12 +567,11 @@ export function StyleJamsScreen() {
                 </motion.div>
               )}
 
-              {/* Step 4 — Done */}
               {createStep === "done" && (
                 <motion.div key="done" initial={{ opacity: 0, scale: 0.95 }} animate={{ opacity: 1, scale: 1 }} className="flex flex-col items-center gap-5 py-4">
                   <motion.div initial={{ scale: 0 }} animate={{ scale: 1 }} transition={{ type: "spring", damping: 12, stiffness: 200, delay: 0.1 }}
                     className="w-20 h-20 rounded-full flex items-center justify-center"
-                    style={{ background: "linear-gradient(135deg, var(--accent), var(--secondary))", boxShadow: "0 8px 32px rgba(169,139,227,0.4)" }}>
+                    style={{ background: "linear-gradient(135deg, var(--accent), var(--secondary))", boxShadow: "0 8px 32px rgba(220,104,131,0.4)" }}>
                     <Check size={36} color="white" strokeWidth={2.5} />
                   </motion.div>
                   <div className="text-center">
@@ -387,7 +616,6 @@ export function StyleJamsScreen() {
           </motion.div>
         )}
 
-        {/* ── JOIN ── */}
         {tab === "join" && (
           <motion.div key="join" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="px-5">
             <div className="flex flex-col gap-4">

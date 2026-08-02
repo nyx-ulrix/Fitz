@@ -16,6 +16,7 @@ type GenerateOptions = {
   occasion: string;
   stylePreference: string;
   mustWearItem?: string;
+  mustWearItemIds?: string[];
 };
 
 export function useOutfitGeneration() {
@@ -64,6 +65,7 @@ export function useOutfitGeneration() {
         weather: buildWeatherContext(weather),
         stylePreference: options.stylePreference,
         mustWearItem: options.mustWearItem,
+        mustWearItemIds: options.mustWearItemIds,
         appearanceAnalysis: appearanceAnalysis as AppearanceAnalysis | null,
       });
       setOutfits(result.outfits ?? []);

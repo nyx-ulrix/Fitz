@@ -220,6 +220,36 @@ function ensureTopAndBottom(
   };
 }
 
+/** Force locked/must-wear IDs into an outfit, replacing same garment type. */
+function applyMustWearIds(
+  ownedItemIds: string[],
+  mustWearIds: string[],
+  wardrobeById: Map<string, Record<string, unknown>>,
+) {
+  if (mustWearIds.length === 0) return ownedItemIds;
+
+  let owned = [...ownedItemIds];
+
+  for (const mustId of mustWearIds) {
+    const mustItem = wardrobeById.get(mustId);
+    if (!mustItem) continue;
+
+    const mustType = getGarmentType(mustItem);
+    owned = owned.filter((id) => {
+      if (id === mustId) return true;
+      const item = wardrobeById.get(id);
+      if (!item) return false;
+      const type = getGarmentType(item);
+      if (mustType === "other") return true;
+      return type !== mustType;
+    });
+
+    if (!owned.includes(mustId)) owned.push(mustId);
+  }
+
+  return sortItemIdsByGarmentType(owned, wardrobeById);
+}
+
 export async function outfitRoute(c: Context) {
   try {
     if (!HAS_AGNES_API_KEY) {
@@ -252,6 +282,11 @@ export async function outfitRoute(c: Context) {
         : undefined;
     const mustWearItem =
       typeof body.mustWearItem === "string" ? body.mustWearItem : undefined;
+    const mustWearItemIds = Array.isArray(body.mustWearItemIds)
+      ? body.mustWearItemIds.filter(
+          (id): id is string => typeof id === "string" && id.length > 0,
+        )
+      : [];
     const appearanceAnalysis = isRecord(body.appearanceAnalysis)
       ? body.appearanceAnalysis
       : null;
@@ -288,6 +323,37 @@ export async function outfitRoute(c: Context) {
     const wardrobeRecords = wardrobeItemsWithImages as Record<string, unknown>[];
     const inventory = summarizeWardrobe(wardrobeRecords);
 
+    const resolvedMustWearIds = [
+      ...new Set(
+        mustWearItemIds.filter((id) => allowedWardrobeIds.includes(id)),
+      ),
+    ];
+
+    // Fall back to name matching when only a free-text must-wear hint is sent.
+    if (resolvedMustWearIds.length === 0 && mustWearItem) {
+      const names = mustWearItem
+        .split(",")
+        .map((part) => part.trim().toLowerCase())
+        .filter(Boolean);
+      for (const name of names) {
+        const match = wardrobeItemsWithImages.find(
+          (item) =>
+            typeof item.id === "string" &&
+            typeof item.name === "string" &&
+            item.name.toLowerCase() === name,
+        );
+        if (match?.id && !resolvedMustWearIds.includes(match.id)) {
+          resolvedMustWearIds.push(match.id);
+        }
+      }
+    }
+
+    const mustWearSlim = resolvedMustWearIds
+      .map((id) =>
+        slimWardrobe.find((item) => item.id === id),
+      )
+      .filter(Boolean);
+
     const prompt = `
 You are an AI fashion stylist for a wardrobe planning app.
 
@@ -300,7 +366,7 @@ Rules:
 4. Prefer exactly one primary top and exactly one bottom per outfit, plus shoes if available.
 5. Never select two shirts, polos, T-shirts, or other primary tops for the same outfit.
 6. An extra upper-body garment is allowed only when it is clearly outerwear such as a jacket, coat, blazer, cardigan, or overshirt.
-7. If mustWearItem is provided, include the closest matching wardrobe item.
+7. CRITICAL: If must-wear item IDs are provided, EVERY outfit MUST include ALL of those exact IDs. Do not substitute different items for them. Build the rest of each outfit around those locked pieces.
 8. Do not invent item IDs.
 9. Do not suggest marketplace or shop items. Always set shopItemIds to [] and totalShopPrice to 0.
 10. Use the garmentType field on each wardrobe item — do not ignore it.
@@ -313,7 +379,14 @@ User request:
 Occasion: ${occasion}
 Weather: ${weather}
 Style preference: ${stylePreference}
-Must-wear item: ${mustWearItem || "None"}
+Must-wear item IDs (required in every outfit): ${
+      resolvedMustWearIds.length > 0
+        ? JSON.stringify(resolvedMustWearIds)
+        : "None"
+    }
+Must-wear items: ${
+      mustWearSlim.length > 0 ? JSON.stringify(mustWearSlim, null, 2) : "None"
+    }
 
 Wardrobe inventory:
 - Tops: ${inventory.tops}
@@ -381,7 +454,11 @@ Return this exact JSON structure:
       );
 
       const ensured = ensureTopAndBottom(rawOwnedIds, wardrobeRecords);
-      const ownedItemIds = ensured.ownedItemIds;
+      const ownedItemIds = applyMustWearIds(
+        ensured.ownedItemIds,
+        resolvedMustWearIds,
+        wardrobeById,
+      );
 
       const reasonSuffix =
         !ensured.isComplete.hasTop || !ensured.isComplete.hasBottom

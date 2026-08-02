@@ -51,6 +51,7 @@ export function HomeScreen({ onNavigate }: HomeScreenProps) {
       occasion: string;
       stylePreference: string;
       mustWearItem?: string;
+      mustWearItemIds?: string[];
     }) => {
       await generate(details);
     },

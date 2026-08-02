@@ -194,10 +194,38 @@ app.put("/make-server-09284421/jams/:id", async (c) => {
     const existing = await kv.get(`jam:${id}`) as any;
     if (!existing) return c.json({ error: "Jam not found" }, 404);
     if (existing.hostId !== user.id) return c.json({ error: "Only host can edit" }, 403);
-    const updated = { ...existing, ...updates, updatedAt: new Date().toISOString() };
+    const updated = {
+      ...existing,
+      ...updates,
+      id: existing.id,
+      code: existing.code,
+      hostId: existing.hostId,
+      members: existing.members,
+      updatedAt: new Date().toISOString(),
+    };
     await kv.set(`jam:${id}`, updated);
     return c.json({ jam: updated });
   } catch (err) { console.log("Update jam error:", err); return c.json({ error: String(err) }, 500); }
+});
+
+app.delete("/make-server-09284421/jams/:id", async (c) => {
+  try {
+    const user = await getUser(c.req.header("Authorization") ?? null);
+    if (!user) return c.json({ error: "Unauthorized" }, 401);
+    const id = c.req.param("id");
+    const existing = await kv.get(`jam:${id}`) as any;
+    if (!existing) return c.json({ error: "Jam not found" }, 404);
+    if (existing.hostId !== user.id) return c.json({ error: "Only host can delete" }, 403);
+    const members = Array.isArray(existing.members) ? existing.members : [];
+    await Promise.all(
+      members.map((member: any) =>
+        member?.userId ? kv.del(`jam-member:${member.userId}:${id}`) : Promise.resolve(),
+      ),
+    );
+    await kv.del(`jam-member:${user.id}:${id}`);
+    await kv.del(`jam:${id}`);
+    return c.json({ ok: true });
+  } catch (err) { console.log("Delete jam error:", err); return c.json({ error: String(err) }, 500); }
 });
 
 Deno.serve(app.fetch);

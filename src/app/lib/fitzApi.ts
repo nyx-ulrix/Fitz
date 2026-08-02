@@ -67,6 +67,7 @@ export function generateOutfit(
     weather: string;
     stylePreference: string;
     mustWearItem?: string;
+    mustWearItemIds?: string[];
     appearanceAnalysis?: AppearanceAnalysis | null;
   },
 ) {
