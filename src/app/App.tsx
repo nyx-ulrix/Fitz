@@ -83,11 +83,42 @@ function AppInner() {
             })}
 
             <div className="relative flex items-center justify-center" style={{ width: 72, flexShrink: 0 }}>
-              <motion.button onClick={() => setActiveScreen("home")} whileTap={{ scale: 0.93 }} className="flex flex-col items-center justify-center rounded-full"
-                style={{ width: 58, height: 58, background: activeScreen === "home" ? "linear-gradient(135deg, var(--primary) 0%, var(--accent) 100%)" : "linear-gradient(135deg, var(--accent) 0%, var(--secondary) 100%)", boxShadow: "0 4px 18px rgba(220,104,131,0.55), 0 0 0 3px rgba(255,255,255,0.12)", marginTop: -18, border: "2.5px solid rgba(255,255,255,0.25)" }}
+              <motion.button
+                type="button"
+                onClick={() => setActiveScreen("home")}
+                whileTap={{ scale: 0.93 }}
+                className="flex flex-col items-center justify-center rounded-full"
+                style={{
+                  width: 58,
+                  height: 58,
+                  padding: 0,
+                  margin: 0,
+                  marginTop: -18,
+                  border: "none",
+                  outline: "none",
+                  appearance: "none",
+                  WebkitAppearance: "none",
+                  overflow: "hidden",
+                  background:
+                    activeScreen === "home"
+                      ? "linear-gradient(135deg, var(--primary) 0%, var(--accent) 100%)"
+                      : "linear-gradient(135deg, var(--accent) 0%, var(--secondary) 100%)",
+                  boxShadow: "0 4px 18px rgba(220,104,131,0.55)",
+                }}
               >
-                <Sparkles size={22} color="white" />
-                <span style={{ fontFamily: "var(--font-body)", fontSize: "0.55rem", fontWeight: 700, color: "white", marginTop: 1 }}>Generate</span>
+                <Sparkles size={22} color="white" style={{ display: "block", flexShrink: 0 }} />
+                <span
+                  style={{
+                    fontFamily: "var(--font-body)",
+                    fontSize: "0.55rem",
+                    fontWeight: 700,
+                    color: "white",
+                    marginTop: 1,
+                    lineHeight: 1,
+                  }}
+                >
+                  Generate
+                </span>
               </motion.button>
             </div>
 

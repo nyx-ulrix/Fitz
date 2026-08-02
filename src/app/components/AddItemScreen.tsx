@@ -46,7 +46,6 @@ interface ItemForm {
   category: string;
   colour: string;
   season: string;
-  price: string;
   notes: string;
 }
 
@@ -57,7 +56,7 @@ interface AddItemScreenProps {
 export function AddItemScreen({ onBack }: AddItemScreenProps) {
   const [method, setMethod] = useState<Method>(null);
   const [form, setForm] = useState<ItemForm>({
-    name: "", brand: "", category: "", colour: "", season: "", price: "", notes: "",
+    name: "", brand: "", category: "", colour: "", season: "", notes: "",
   });
   const { token, profile } = useAuth();
   const photoInputRef = useRef<HTMLInputElement>(null);
@@ -121,7 +120,6 @@ export function AddItemScreen({ onBack }: AddItemScreenProps) {
         category: f.category || "Tops",
         colour: f.colour,
         season: f.season || "All seasons",
-        price: f.price,
       }));
       setAiTagging(false);
       setAiTagged(true);
@@ -134,7 +132,6 @@ export function AddItemScreen({ onBack }: AddItemScreenProps) {
     category: form.category.toLowerCase(),
     colour: form.colour,
     season: form.season,
-    price: parseFloat(form.price) || 0,
     notes: form.notes,
     ...(imageUrl
       ? { image_url: imageUrl, img: imageUrl }
@@ -174,7 +171,6 @@ export function AddItemScreen({ onBack }: AddItemScreenProps) {
           category: bulkCategory.toLowerCase(),
           colour: "",
           season: "All seasons",
-          price: 0,
           notes: "",
           image_url: imageUrl,
           img: imageUrl,
@@ -294,7 +290,7 @@ export function AddItemScreen({ onBack }: AddItemScreenProps) {
             <div className="flex-1 text-left">
               <p className="text-sm" style={{ fontFamily: "var(--font-body)", fontWeight: 600, color: "var(--foreground)" }}>Add Manually</p>
               <p className="text-xs mt-1" style={{ color: "var(--muted-foreground)", fontFamily: "var(--font-body)", lineHeight: 1.5 }}>
-                Enter the item name, brand, colour, category, and price yourself.
+                Enter the item name, brand, colour, and category yourself.
               </p>
             </div>
           </motion.button>
@@ -735,21 +731,6 @@ export function AddItemScreen({ onBack }: AddItemScreenProps) {
             </div>
             <ChevronDown size={16} style={{ color: "var(--muted-foreground)" }} />
           </button>
-
-          {/* Price */}
-          <div className="rounded-2xl p-4" style={{ background: "var(--card)", border: "1.5px solid var(--border)" }}>
-            <p className="text-xs mb-2" style={{ color: "var(--muted-foreground)", fontFamily: "var(--font-body)", fontWeight: 600, textTransform: "uppercase", letterSpacing: "0.06em" }}>
-              Price Paid (£)
-            </p>
-            <input
-              type="number"
-              placeholder="0.00"
-              value={form.price}
-              onChange={(e) => setForm((f) => ({ ...f, price: e.target.value }))}
-              className="w-full bg-transparent outline-none text-sm"
-              style={{ color: "var(--foreground)", fontFamily: "var(--font-body)" }}
-            />
-          </div>
 
           {/* Notes */}
           <div className="rounded-2xl p-4" style={{ background: "var(--card)", border: "1.5px solid var(--border)" }}>

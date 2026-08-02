@@ -68,7 +68,6 @@ export function EditItemScreen({
   const [category, setCategory] = useState(categoryIdToLabel(item.category));
   const [colour, setColour] = useState(item.colour);
   const [season, setSeason] = useState(item.season || "All seasons");
-  const [price, setPrice] = useState(item.price ? String(item.price) : "");
   const [notes, setNotes] = useState(item.notes ?? "");
   const [imagePreview, setImagePreview] = useState(item.img ?? "");
   const [imageFile, setImageFile] = useState<File | null>(null);
@@ -109,7 +108,6 @@ export function EditItemScreen({
         category: category.toLowerCase(),
         colour,
         season,
-        price: parseFloat(price) || 0,
         notes,
         ...(imageUrl
           ? { image_url: imageUrl, img: imageUrl }
@@ -125,7 +123,6 @@ export function EditItemScreen({
         category: updates.category,
         colour: updates.colour,
         season: updates.season,
-        price: updates.price,
         notes: updates.notes,
         img: imageUrl,
       };
@@ -303,19 +300,6 @@ export function EditItemScreen({
           </div>
           <ChevronDown size={16} style={{ color: "var(--muted-foreground)" }} />
         </button>
-
-        <div className="rounded-2xl p-4" style={{ background: "var(--card)", border: "1.5px solid var(--border)" }}>
-          <p className="text-xs mb-2" style={{ color: "var(--muted-foreground)", fontFamily: "var(--font-body)", fontWeight: 600, textTransform: "uppercase", letterSpacing: "0.06em" }}>
-            Price paid (£)
-          </p>
-          <input
-            type="number"
-            value={price}
-            onChange={(e) => setPrice(e.target.value)}
-            className="w-full bg-transparent outline-none text-sm"
-            style={{ color: "var(--foreground)", fontFamily: "var(--font-body)" }}
-          />
-        </div>
 
         <div className="rounded-2xl p-4" style={{ background: "var(--card)", border: "1.5px solid var(--border)" }}>
           <p className="text-xs mb-2" style={{ color: "var(--muted-foreground)", fontFamily: "var(--font-body)", fontWeight: 600, textTransform: "uppercase", letterSpacing: "0.06em" }}>

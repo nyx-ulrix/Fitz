@@ -6,6 +6,10 @@ import type { Outfit, OutfitItem } from "../lib/types";
 import { useApp } from "../context/AppContext";
 import { generateTryOn } from "../lib/fitzApi";
 import { OutfitTryOnSheet } from "./OutfitTryOnSheet";
+import {
+  readMixMatchCache,
+  writeMixMatchCache,
+} from "../lib/mixMatchCache";
 
 type CategoryId =
   | "tops"
@@ -433,9 +437,14 @@ export function WardrobePairingCarousel({
   const { photoDataUrl } = useApp();
   const wardrobeGroups = useMemo(() => groupByCategory(items), [items]);
   const outfitMode = outfits.length > 0;
+  const cached = useMemo(() => readMixMatchCache(), []);
 
-  const [selected, setSelected] = useState<Partial<Record<CategoryId, OutfitItem | null>>>({});
-  const [locked, setLocked] = useState<Partial<Record<CategoryId, boolean>>>({});
+  const [selected, setSelected] = useState<Partial<Record<CategoryId, OutfitItem | null>>>(
+    () => cached?.selected ?? {},
+  );
+  const [locked, setLocked] = useState<Partial<Record<CategoryId, boolean>>>(
+    () => cached?.locked ?? {},
+  );
   const [showDressSheet, setShowDressSheet] = useState(false);
   const [prompt, setPrompt] = useState("");
   const [tryOnLoading, setTryOnLoading] = useState(false);
@@ -443,7 +452,7 @@ export function WardrobePairingCarousel({
   const [tryOnImage, setTryOnImage] = useState<string | null>(null);
   const [tryOnPieces, setTryOnPieces] = useState<string[]>([]);
   const [tryOnNote, setTryOnNote] = useState<string | null>(null);
-  const [outfitIndex, setOutfitIndex] = useState(0);
+  const [outfitIndex, setOutfitIndex] = useState(() => cached?.outfitIndex ?? 0);
 
   /** Unique pieces per category across generated outfits — swipe only inside that category box. */
   const outfitGroups = useMemo(() => {
@@ -512,6 +521,15 @@ export function WardrobePairingCarousel({
     onSelectionChange?.(selectedItems);
   }, [selectedItems, onSelectionChange]);
 
+  // Persist current clothes + locks (and look index) for reload / Maybe not.
+  useEffect(() => {
+    writeMixMatchCache({
+      selected,
+      locked,
+      outfitIndex,
+    });
+  }, [selected, locked, outfitIndex]);
+
   const outfitSetKey = useMemo(
     () =>
       outfits
@@ -522,6 +540,7 @@ export function WardrobePairingCarousel({
 
   const lockedRef = useRef(locked);
   lockedRef.current = locked;
+  const isFirstMountRef = useRef(true);
 
   const applyLook = useCallback(
     (index: number) => {
@@ -544,10 +563,16 @@ export function WardrobePairingCarousel({
   useEffect(() => {
     if (outfits.length === 0) return;
     setShowDressSheet(false);
+    if (isFirstMountRef.current) {
+      isFirstMountRef.current = false;
+      // Keep cached clothes when hydrating a previous dress-me session.
+      if (cached?.outfits?.length) {
+        setOutfitIndex(Math.min(cached.outfitIndex ?? 0, outfits.length - 1));
+        return;
+      }
+    }
     applyLook(0);
-    // Seed only when the generated set changes.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [outfitSetKey]);
+  }, [outfitSetKey, outfits.length, applyLook, cached]);
 
   const handleSelect = useCallback((categoryId: CategoryId, item: OutfitItem | null) => {
     setSelected((prev) => {
@@ -571,7 +596,13 @@ export function WardrobePairingCarousel({
   }, [locked, selected]);
 
   const handleMaybeNot = () => {
-    // Keep current per-category picks on the homepage grid.
+    // Freeze on-screen clothes as the new current selection, then clear dress-me outfits.
+    writeMixMatchCache({
+      selected,
+      locked,
+      outfits: [],
+      outfitIndex: 0,
+    });
     onMaybeNot();
   };
 

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { AppearanceAnalysis, Outfit } from "../lib/types";
 import {
   buildWeatherContext,
@@ -11,6 +11,11 @@ import {
   outfitItemsForTryOn,
   validateOutfitForVisualization,
 } from "../lib/outfitValidation";
+import {
+  clearMixMatchOutfitsCache,
+  readMixMatchCache,
+  writeMixMatchCache,
+} from "../lib/mixMatchCache";
 
 type GenerateOptions = {
   occasion: string;
@@ -27,7 +32,9 @@ export function useOutfitGeneration() {
     weather,
   } = useApp();
 
-  const [outfits, setOutfits] = useState<Outfit[]>([]);
+  const [outfits, setOutfits] = useState<Outfit[]>(() => {
+    return readMixMatchCache()?.outfits ?? [];
+  });
   const [generating, setGenerating] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [selectedOutfitIndex, setSelectedOutfitIndex] = useState<number | null>(
@@ -38,6 +45,10 @@ export function useOutfitGeneration() {
   const [tryOnPieces, setTryOnPieces] = useState<string[]>([]);
   const [tryOnNote, setTryOnNote] = useState<string | null>(null);
   const [tryOnLoading, setTryOnLoading] = useState(false);
+
+  useEffect(() => {
+    writeMixMatchCache({ outfits });
+  }, [outfits]);
 
   const generate = async (options: GenerateOptions) => {
     if (!token) {
@@ -68,7 +79,9 @@ export function useOutfitGeneration() {
         mustWearItemIds: options.mustWearItemIds,
         appearanceAnalysis: appearanceAnalysis as AppearanceAnalysis | null,
       });
-      setOutfits(result.outfits ?? []);
+      const next = result.outfits ?? [];
+      setOutfits(next);
+      writeMixMatchCache({ outfits: next, outfitIndex: 0 });
     } catch (err: unknown) {
       setError(
         err instanceof Error ? err.message : "Could not generate outfits",
@@ -153,6 +166,7 @@ export function useOutfitGeneration() {
     setSelectedOutfitIndex(null);
     setError(null);
     clearTryOn();
+    clearMixMatchOutfitsCache();
   };
 
   return {
