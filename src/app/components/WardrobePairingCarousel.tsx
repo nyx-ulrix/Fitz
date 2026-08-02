@@ -95,7 +95,7 @@ function GarmentFrame({
     <div
       className="relative overflow-hidden w-full aspect-square"
       style={{
-        background: "var(--muted)",
+        background: "#ffffff",
         borderRadius: bordered ? 16 : 0,
         border: bordered
           ? empty
@@ -246,6 +246,7 @@ function CategorySwipeBox({
         className="overflow-hidden rounded-2xl"
         ref={emblaRef}
         style={{
+          background: "#ffffff",
           border: locked ? "2px solid var(--accent)" : "1.5px solid var(--border)",
           boxShadow: locked
             ? "0 0 0 1px rgba(220,104,131,0.2), 0 8px 24px rgba(12,5,6,0.08)"
