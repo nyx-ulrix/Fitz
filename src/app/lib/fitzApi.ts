@@ -1,5 +1,7 @@
+import { normalizeAppearanceAnalysis } from "./analysisAdapter";
 import type {
   AppearanceAnalysis,
+  GarmentClassification,
   OutfitResult,
   TryOnResult,
   WardrobeResult,
@@ -44,20 +46,84 @@ async function request<T>(
   }
   const payload = (data ?? {}) as T & { error?: string };
   if (!response.ok) {
-    throw new Error(errorMessage(payload, httpErrorMessage(response, rawText, "Request failed")));
+    throw new Error(
+      errorMessage(
+        payload,
+        httpErrorMessage(response, rawText, "Request failed"),
+      ),
+    );
   }
   return payload;
 }
 
-export function fetchWeather() {
-  return request<WeatherData>("/api/weather", { cache: "no-store" });
+/** Flatten new Open-Meteo payload so outfit prompts keep a simple text context. */
+function normalizeWeather(data: WeatherData): WeatherData {
+  const style = data.styleContext;
+  const current = data.current;
+  const temp =
+    current?.temperatureC != null
+      ? `${Math.round(current.temperatureC)}°C`
+      : "n/a";
+  const feels =
+    current?.feelsLikeC != null
+      ? `${Math.round(current.feelsLikeC)}°C`
+      : null;
+  const humidity =
+    current?.humidity != null ? `${Math.round(current.humidity)}%` : "n/a";
+
+  return {
+    ...data,
+    description: [
+      data.location?.name ?? "Unknown",
+      style?.heatLevel ? `heat ${style.heatLevel}` : null,
+      style?.humidityLevel ? `humidity ${style.humidityLevel}` : null,
+      style?.rainRisk ? `rain risk ${style.rainRisk}` : null,
+    ]
+      .filter(Boolean)
+      .join(" · "),
+    temperature: feels ? `${temp} (feels ${feels})` : temp,
+    humidity,
+    rainChance: style?.rainRisk ? `Rain risk: ${style.rainRisk}` : "n/a",
+    outfitAdvice: [
+      style?.outfitAdvice,
+      style?.layerAdvice,
+      style?.fabricAdvice,
+    ]
+      .filter(Boolean)
+      .join(" "),
+    sourceNote:
+      data.source === "open-meteo"
+        ? "Live conditions from Open-Meteo."
+        : "Local Singapore-safe fallback estimate.",
+  };
 }
 
-export function analyzeImage(imageDataUrl: string) {
-  return request<{ analysis: AppearanceAnalysis }>("/api/analyze-image", {
-    method: "POST",
-    body: JSON.stringify({ imageDataUrl }),
+export async function fetchWeather(params?: {
+  latitude?: number;
+  longitude?: number;
+}) {
+  const query = new URLSearchParams();
+  if (params?.latitude != null) query.set("latitude", String(params.latitude));
+  if (params?.longitude != null)
+    query.set("longitude", String(params.longitude));
+  const suffix = query.toString() ? `?${query}` : "";
+  const data = await request<WeatherData>(`/api/weather${suffix}`, {
+    cache: "no-store",
   });
+  return normalizeWeather(data);
+}
+
+export async function analyzeImage(imageDataUrl: string) {
+  const result = await request<{ analysis: AppearanceAnalysis }>(
+    "/api/analyze-image",
+    {
+      method: "POST",
+      body: JSON.stringify({ imageDataUrl }),
+    },
+  );
+  return {
+    analysis: normalizeAppearanceAnalysis(result.analysis) ?? result.analysis,
+  };
 }
 
 export function generateOutfit(
@@ -81,11 +147,17 @@ export function generateOutfit(
   );
 }
 
-export function classifyGarment(imageUrl: string, name?: string) {
-  return request<{ category: string; label?: string }>("/api/classify-garment", {
+export async function classifyGarment(imageUrl: string, name?: string) {
+  const result = await request<GarmentClassification>("/api/classify-garment", {
     method: "POST",
     body: JSON.stringify({ imageUrl, name }),
   });
+  // WardrobeScreen expects Fitz bucket ids on `category`.
+  return {
+    ...result,
+    category: result.wardrobeCategory ?? result.category,
+    label: result.label ?? result.subtype,
+  };
 }
 
 export function generateTryOn(body: {
@@ -115,6 +187,12 @@ export function buildWeatherContext(weather: WeatherData) {
     `Rain: ${weather.rainChance}`,
     weather.outfitAdvice
       ? `Weather clothing advice: ${weather.outfitAdvice}`
+      : null,
+    weather.styleContext?.layerAdvice
+      ? `Layering: ${weather.styleContext.layerAdvice}`
+      : null,
+    weather.styleContext?.fabricAdvice
+      ? `Fabrics: ${weather.styleContext.fabricAdvice}`
       : null,
   ]
     .filter(Boolean)

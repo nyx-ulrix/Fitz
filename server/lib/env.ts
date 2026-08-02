@@ -14,6 +14,20 @@ export const HAS_AGNES_API_KEY =
   Boolean(AGNES_API_KEY?.trim()) &&
   AGNES_API_KEY !== "your_new_agnes_api_key_here";
 
+/**
+ * Google AI Studio Gemini key for appearance analysis + garment classification only.
+ * Keep this on a non-billed AI Studio project — there is no paid/Vertex fallback.
+ */
+export const GEMINI_API_KEY = process.env.GEMINI_API_KEY?.trim() || "";
+export const HAS_GEMINI_API_KEY =
+  Boolean(GEMINI_API_KEY) &&
+  GEMINI_API_KEY !== "your_gemini_api_key_here";
+
+export const GEMINI_MODEL_APPEARANCE =
+  process.env.GEMINI_MODEL_APPEARANCE?.trim() || "gemini-2.5-flash";
+export const GEMINI_MODEL_CLASSIFY =
+  process.env.GEMINI_MODEL_CLASSIFY?.trim() || "gemini-2.5-flash";
+
 function normalizeSupabaseUrl(url: string) {
   return url.replace(/\/rest\/v1\/?$/i, "").replace(/\/$/, "");
 }

@@ -1,9 +1,32 @@
 export type WeatherData = {
-  location: string;
-  description: string;
-  temperature: string;
-  humidity: string;
-  rainChance: string;
+  source: "open-meteo" | "local-fallback";
+  location: {
+    latitude: number;
+    longitude: number;
+    name: string;
+  };
+  current: {
+    temperatureC: number | null;
+    feelsLikeC: number | null;
+    humidity: number | null;
+    windKph: number | null;
+    precipitationMm: number | null;
+    weatherCode: number | null;
+  };
+  styleContext: {
+    heatLevel: "mild" | "warm" | "hot" | "very-hot";
+    humidityLevel: "comfortable" | "humid" | "oppressive";
+    rainRisk: "low" | "medium" | "high";
+    layerAdvice: string;
+    fabricAdvice: string;
+    outfitAdvice: string;
+  };
+  fallback: boolean;
+  /** Legacy flat fields — filled by fitzApi for older UI/outfit prompts. */
+  description?: string;
+  temperature?: string;
+  humidity?: string;
+  rainChance?: string;
   outfitAdvice?: string;
   sourceNote?: string;
   checkedAt?: string;
@@ -11,17 +34,38 @@ export type WeatherData = {
   details?: string;
 };
 
+/** Colour analysis from Gemini (/api/analyze-image). */
 export type AppearanceAnalysis = {
+  skinToneDepth?: string;
+  undertone?: string;
+  contrastLevel?: string;
+  recommendedColors?: string[];
+  avoidColors?: string[];
+  stylingDirection?: string;
+  confidenceNotes?: string[];
+  /** Legacy aliases kept for outfit prompts / older profile data. */
   visiblePalette?: string[];
   dominantColour?: string;
   visibleSkinTone?: string;
   likelyUndertone?: string;
-  contrastLevel?: string;
   recommendedColours?: string[];
   coloursToUseCarefully?: string[];
-  stylingDirection?: string;
   reasoning?: string;
   lightingCaveat?: string;
+};
+
+export type GarmentClassification = {
+  category: string;
+  subtype: string;
+  primaryColor: string;
+  secondaryColors: string[];
+  pattern: string;
+  materialGuess: string;
+  confidence: number;
+  reason: string;
+  /** Mapped Fitz wardrobe bucket (tops, bottoms, …) for existing UI. */
+  wardrobeCategory?: string;
+  label?: string;
 };
 
 export type OutfitItem = {

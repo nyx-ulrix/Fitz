@@ -1,30 +1,147 @@
 import type { Context } from "hono";
+import { GEMINI_MODEL_APPEARANCE } from "../lib/env.js";
+import type { AppearanceAnalysisResult } from "../lib/aiTypes.js";
 import {
-  AGNES_API_KEY,
-  AGNES_ENDPOINT,
-  HAS_AGNES_API_KEY,
-} from "../lib/env.js";
+  SchemaType,
+  asErrorResponse,
+  generateGeminiJson,
+  geminiConfigError,
+  parseDataUrl,
+  requireGeminiApiKey,
+  resolveGeminiModel,
+  type ResponseSchema,
+} from "../lib/gemini.js";
 import {
   estimateDataUrlBytes,
-  getAssistantText,
+  getStringArray,
   isRecord,
-  parseJsonResponse,
 } from "../lib/utils.js";
 
 const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
+const MAX_COLOURS = 8;
+
+const SKIN_TONE_DEPTH = [
+  "very-light",
+  "light",
+  "medium",
+  "tan",
+  "deep",
+  "uncertain",
+] as const;
+const UNDERTONE = ["warm", "cool", "neutral", "uncertain"] as const;
+const CONTRAST = ["low", "medium", "high", "uncertain"] as const;
+
+const APPEARANCE_SCHEMA: ResponseSchema = {
+  type: SchemaType.OBJECT,
+  properties: {
+    skinToneDepth: {
+      type: SchemaType.STRING,
+      format: "enum",
+      enum: [...SKIN_TONE_DEPTH],
+    },
+    undertone: {
+      type: SchemaType.STRING,
+      format: "enum",
+      enum: [...UNDERTONE],
+    },
+    contrastLevel: {
+      type: SchemaType.STRING,
+      format: "enum",
+      enum: [...CONTRAST],
+    },
+    recommendedColors: {
+      type: SchemaType.ARRAY,
+      items: { type: SchemaType.STRING },
+    },
+    avoidColors: {
+      type: SchemaType.ARRAY,
+      items: { type: SchemaType.STRING },
+    },
+    stylingDirection: { type: SchemaType.STRING },
+    confidenceNotes: {
+      type: SchemaType.ARRAY,
+      items: { type: SchemaType.STRING },
+    },
+  },
+  required: [
+    "skinToneDepth",
+    "undertone",
+    "contrastLevel",
+    "recommendedColors",
+    "avoidColors",
+    "stylingDirection",
+    "confidenceNotes",
+  ],
+};
+
+const SYSTEM_PROMPT =
+  "You analyze only visible styling-related color characteristics from a single user photo. You must not infer identity, ethnicity, race, nationality, health status, age, attractiveness, or any sensitive trait. Focus only on visible palette relationships, apparent skin-tone depth, likely undertone, visible contrast, flattering color suggestions, and short styling direction. If image quality, lighting, makeup, filters, shadows, or occlusion reduce reliability, mark fields as uncertain and explain via confidenceNotes. Return JSON only.";
+
+const USER_PROMPT = `Analyze this photo for clothing colour matching.
+
+Return only:
+{
+  "skinToneDepth": "very-light | light | medium | tan | deep | uncertain",
+  "undertone": "warm | cool | neutral | uncertain",
+  "contrastLevel": "low | medium | high | uncertain",
+  "recommendedColors": ["concise human-readable colour names"],
+  "avoidColors": ["concise human-readable colour names"],
+  "stylingDirection": "short practical styling direction",
+  "confidenceNotes": ["notes about reliability"]
+}
+
+Keep recommendedColors and avoidColors to at most 8 each. No markdown.`;
+
+function normalizeEnum<T extends string>(
+  value: unknown,
+  allowed: readonly T[],
+  fallback: T,
+): T {
+  if (typeof value !== "string") return fallback;
+  const normalized = value.trim().toLowerCase().replace(/\s+/g, "-");
+  return (allowed as readonly string[]).includes(normalized)
+    ? (normalized as T)
+    : fallback;
+}
+
+function limitColourNames(value: unknown) {
+  return getStringArray(value)
+    .map((name) => name.trim())
+    .filter(Boolean)
+    .slice(0, MAX_COLOURS);
+}
+
+function validateAppearance(raw: unknown): AppearanceAnalysisResult | null {
+  if (!isRecord(raw)) return null;
+
+  return {
+    skinToneDepth: normalizeEnum(raw.skinToneDepth, SKIN_TONE_DEPTH, "uncertain"),
+    undertone: normalizeEnum(raw.undertone, UNDERTONE, "uncertain"),
+    contrastLevel: normalizeEnum(raw.contrastLevel, CONTRAST, "uncertain"),
+    recommendedColors: limitColourNames(raw.recommendedColors),
+    avoidColors: limitColourNames(raw.avoidColors),
+    stylingDirection:
+      typeof raw.stylingDirection === "string"
+        ? raw.stylingDirection.trim()
+        : "",
+    confidenceNotes: getStringArray(raw.confidenceNotes)
+      .map((n) => n.trim())
+      .filter(Boolean),
+  };
+}
 
 export async function analyzeImageRoute(c: Context) {
   try {
-    if (!HAS_AGNES_API_KEY) {
-      return c.json(
-        {
-          error: "Agnes API key is not configured",
-          details:
-            "Set AGNES_API_KEY in server/.env or root .env, then restart the API server.",
-        },
-        500,
-      );
+    try {
+      requireGeminiApiKey();
+    } catch {
+      return c.json(geminiConfigError(), 500);
     }
+
+    const model = resolveGeminiModel(
+      GEMINI_MODEL_APPEARANCE,
+      "gemini-2.5-flash",
+    );
 
     const body: unknown = await c.req.json();
     const imageDataUrl =
@@ -46,94 +163,37 @@ export async function analyzeImageRoute(c: Context) {
       return c.json({ error: "Image must be 5 MB or smaller" }, 413);
     }
 
-    const aiResponse = await fetch(AGNES_ENDPOINT, {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${AGNES_API_KEY}`,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        model: "agnes-2.0-flash",
-        messages: [
-          {
-            role: "system",
-            content:
-              "You are a careful personal stylist. You may describe visible skin tone and undertone for clothing colour matching. Do not identify the person or infer ethnicity, health, age, gender identity, or other sensitive traits. Treat all colour readings as approximate and affected by lighting. Return valid JSON only.",
-          },
-          {
-            role: "user",
-            content: [
-              {
-                type: "text",
-                text: `Analyze this photo before outfit generation.
-
-Return exactly:
-{
-  "visiblePalette": ["3 to 5 visible colour names"],
-  "dominantColour": "string",
-  "visibleSkinTone": "brief neutral description of the visible skin-tone depth and surface colour, or unclear",
-  "likelyUndertone": "warm | cool | neutral | unclear",
-  "contrastLevel": "low | medium | high",
-  "recommendedColours": ["4 to 6 clothing colour names"],
-  "coloursToUseCarefully": ["0 to 4 colour names"],
-  "stylingDirection": "short styling direction",
-  "reasoning": "2 to 4 sentences explaining the visible colour observations and why the direction may work",
-  "lightingCaveat": "short caveat about lighting and camera colour"
-}`,
-              },
-              {
-                type: "image_url",
-                image_url: { url: imageDataUrl },
-              },
-            ],
-          },
-        ],
-        temperature: 0.2,
-      }),
-    });
-
-    if (!aiResponse.ok) {
+    const inlineImage = parseDataUrl(imageDataUrl);
+    if (!inlineImage) {
       return c.json(
-        {
-          error: "Image analysis request failed",
-          details: await aiResponse.text(),
-        },
-        aiResponse.status as 400,
+        { error: "Please upload a JPEG, PNG, or WebP image" },
+        400,
       );
     }
 
-    const aiData: unknown = await aiResponse.json();
-    const rawText = getAssistantText(aiData);
+    const parsed = await generateGeminiJson({
+      model,
+      systemInstruction: SYSTEM_PROMPT,
+      userPrompt: USER_PROMPT,
+      inlineImage,
+      responseSchema: APPEARANCE_SCHEMA,
+      temperature: 0.2,
+    });
 
-    if (!rawText) {
-      return c.json({ error: "The AI returned no image analysis" }, 502);
-    }
-
-    let analysis: unknown;
-    try {
-      analysis = parseJsonResponse(rawText);
-    } catch {
+    const analysis = validateAppearance(parsed);
+    if (!analysis) {
       return c.json(
         {
-          error: "The AI image analysis was not valid JSON",
-          details: rawText,
+          error: "The AI returned an invalid image analysis",
+          details: "Response failed schema validation",
         },
         502,
       );
     }
 
-    if (!isRecord(analysis)) {
-      return c.json({ error: "The AI returned an invalid image analysis" }, 502);
-    }
-
     return c.json({ analysis });
   } catch (error: unknown) {
-    return c.json(
-      {
-        error: "Could not analyze the image",
-        details: error instanceof Error ? error.message : "Unknown error",
-      },
-      500,
-    );
+    const mapped = asErrorResponse(error);
+    return c.json(mapped.body, mapped.status);
   }
 }

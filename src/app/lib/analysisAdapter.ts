@@ -62,24 +62,72 @@ function undertoneToSeason(undertone?: string) {
   }
 }
 
+function skinToneLabel(depth?: string) {
+  if (!depth || depth === "uncertain") return "Uncertain (lighting-sensitive)";
+  return depth
+    .split("-")
+    .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
+    .join(" ");
+}
+
+/** Normalize Gemini + legacy analysis shapes into one object for UI and outfit prompts. */
+export function normalizeAppearanceAnalysis(
+  raw: AppearanceAnalysis | null | undefined,
+): AppearanceAnalysis | null {
+  if (!raw) return null;
+
+  const undertone = raw.undertone ?? raw.likelyUndertone ?? "uncertain";
+  const recommended =
+    raw.recommendedColors ?? raw.recommendedColours ?? [];
+  const avoid = raw.avoidColors ?? raw.coloursToUseCarefully ?? [];
+  const notes = raw.confidenceNotes ?? [];
+  const notesText = notes.filter(Boolean).join(" ");
+
+  return {
+    skinToneDepth: raw.skinToneDepth ?? "uncertain",
+    undertone,
+    contrastLevel: raw.contrastLevel ?? "uncertain",
+    recommendedColors: recommended,
+    avoidColors: avoid,
+    stylingDirection: raw.stylingDirection ?? "",
+    confidenceNotes: notes,
+    visibleSkinTone: raw.visibleSkinTone ?? skinToneLabel(raw.skinToneDepth),
+    likelyUndertone: undertone,
+    recommendedColours: recommended,
+    coloursToUseCarefully: avoid,
+    reasoning: raw.reasoning ?? notesText,
+    lightingCaveat: raw.lightingCaveat ?? notesText,
+    visiblePalette: raw.visiblePalette ?? recommended.slice(0, 5),
+    dominantColour: raw.dominantColour ?? recommended[0],
+  };
+}
+
 export function toStyleAnalysis(analysis: AppearanceAnalysis): StyleAnalysis {
-  const undertone = analysis.likelyUndertone ?? "unclear";
+  const normalized = normalizeAppearanceAnalysis(analysis) ?? analysis;
+  const undertone = normalized.undertone ?? normalized.likelyUndertone ?? "uncertain";
+  const recommended =
+    normalized.recommendedColors ?? normalized.recommendedColours ?? [];
+  const avoid =
+    normalized.avoidColors ?? normalized.coloursToUseCarefully ?? [];
+  const notes = (normalized.confidenceNotes ?? []).filter(Boolean).join(" ");
+
   return {
     undertone: undertone.charAt(0).toUpperCase() + undertone.slice(1),
-    season: undertoneToSeason(analysis.likelyUndertone),
-    skinTone: analysis.visibleSkinTone ?? "Pending analysis",
-    palette: (analysis.recommendedColours ?? []).map((name) => ({
+    season: undertoneToSeason(undertone),
+    skinTone:
+      normalized.visibleSkinTone ?? skinToneLabel(normalized.skinToneDepth),
+    palette: recommended.map((name) => ({
       name,
       hex: colourToHex(name),
     })),
-    avoidColours: (analysis.coloursToUseCarefully ?? []).map((name) => ({
+    avoidColours: avoid.map((name) => ({
       name,
       hex: colourToHex(name),
     })),
     measurements: {},
     sizes: {},
     bodyShape: "",
-    styleAdvice: [analysis.stylingDirection, analysis.reasoning]
+    styleAdvice: [normalized.stylingDirection, notes]
       .filter(Boolean)
       .join(" "),
   };
@@ -96,11 +144,16 @@ export function appearanceFromProfile(profile: {
   if (!profile.undertone && !profile.skinTone && !profile.styleAdvice) {
     return null;
   }
-  return {
+  return normalizeAppearanceAnalysis({
+    undertone: profile.undertone?.toLowerCase(),
     likelyUndertone: profile.undertone?.toLowerCase(),
     visibleSkinTone: profile.skinTone,
+    skinToneDepth: undefined,
+    recommendedColors: profile.palette?.map((c) => c.name),
     recommendedColours: profile.palette?.map((c) => c.name),
+    avoidColors: profile.avoidColours?.map((c) => c.name),
     coloursToUseCarefully: profile.avoidColours?.map((c) => c.name),
     stylingDirection: profile.styleAdvice,
-  };
+    confidenceNotes: [],
+  });
 }
