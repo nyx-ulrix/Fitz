@@ -12,6 +12,7 @@ import {
   Check,
   X,
   AlertCircle,
+  Download,
 } from "lucide-react";
 import { motion } from "motion/react";
 import { useAuth } from "../lib/AuthContext";
@@ -175,6 +176,15 @@ export function ProfileScreen({ onSignOut }: ProfileScreenProps = {}) {
     color: "var(--foreground)",
     fontFamily: "var(--font-body)",
   } as const;
+
+  const handleDownloadReactApp = () => {
+    const link = document.createElement("a");
+    link.href = "/fitz-react-app.zip";
+    link.download = "fitz-react-app.zip";
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+  };
 
   return (
     <div className="flex flex-col pb-8">
@@ -541,23 +551,38 @@ export function ProfileScreen({ onSignOut }: ProfileScreenProps = {}) {
         <p className="text-xs mb-3" style={{ color: "var(--muted-foreground)", fontFamily: "var(--font-body)", textTransform: "uppercase", letterSpacing: "0.08em" }}>Settings</p>
         <div className="rounded-2xl overflow-hidden" style={{ background: "var(--card)", border: "1px solid var(--border)" }}>
           {[
-            { icon: Bell, label: "Notifications" },
-            { icon: Shield, label: "Privacy & Data" },
-            { icon: LogOut, label: "Sign Out" },
-          ].map(({ icon: Icon, label }, i, arr) => (
+            { icon: Download, label: "Download React app", action: "download" as const },
+            { icon: Bell, label: "Notifications", action: "none" as const },
+            { icon: Shield, label: "Privacy & Data", action: "none" as const },
+            { icon: LogOut, label: "Sign Out", action: "signout" as const },
+          ].map(({ icon: Icon, label, action }, i, arr) => (
             <button
               key={label}
               type="button"
-              onClick={label === "Sign Out" ? () => void handleSignOut() : undefined}
+              onClick={
+                action === "signout"
+                  ? () => void handleSignOut()
+                  : action === "download"
+                    ? handleDownloadReactApp
+                    : undefined
+              }
               className="w-full flex items-center gap-3 px-4 py-3.5 text-left transition-all"
               style={{
                 borderBottom: i < arr.length - 1 ? "1px solid var(--border)" : "none",
-                color: label === "Sign Out" ? "#e85d87" : "var(--foreground)",
+                color: action === "signout" ? "#e85d87" : "var(--foreground)",
               }}
             >
-              <Icon size={16} style={{ color: label === "Sign Out" ? "#e85d87" : "var(--muted-foreground)" }} />
-              <span className="flex-1 text-sm" style={{ fontFamily: "var(--font-body)", fontWeight: 500 }}>{label}</span>
-              <ChevronRight size={14} style={{ color: "var(--muted-foreground)" }} />
+              <Icon size={16} style={{ color: action === "signout" ? "#e85d87" : "var(--muted-foreground)" }} />
+              <span className="flex-1 text-sm" style={{ fontFamily: "var(--font-body)", fontWeight: 500 }}>
+                {label}
+              </span>
+              {action === "download" ? (
+                <span className="text-[0.65rem]" style={{ color: "var(--muted-foreground)", fontFamily: "var(--font-body)" }}>
+                  .zip
+                </span>
+              ) : (
+                <ChevronRight size={14} style={{ color: "var(--muted-foreground)" }} />
+              )}
             </button>
           ))}
         </div>
