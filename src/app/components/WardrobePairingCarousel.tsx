@@ -635,6 +635,19 @@ export function WardrobePairingCarousel({
       (!selected.dresses && !selected.tops && (locked.tops || locked.dresses)),
   );
 
+  const leftHasItems =
+    upperBodyItems.length > 0 ||
+    groups.bottoms.length > 0 ||
+    groups.shoes.length > 0;
+  const rightHasItems =
+    groups.outerwear.length > 0 ||
+    groups.accessories.length > 0 ||
+    groups.bags.length > 0;
+  const bothColumns = leftHasItems && rightHasItems;
+  const columnClass = bothColumns
+    ? "flex flex-col gap-2 min-w-0 flex-1 max-w-[50%]"
+    : "flex flex-col gap-2 min-w-0 w-1/2 max-w-[50%]";
+
   const mustWearItems = useMemo(() => {
     const picks: OutfitItem[] = [];
     for (const def of CATEGORY_DEFS) {
@@ -785,75 +798,77 @@ export function WardrobePairingCarousel({
       )}
 
       <div className="w-full px-5">
-        <div className="grid grid-cols-2 gap-2 items-start">
-          {/* Left: tops(+dresses merged) → bottoms → shoes */}
-          <div className="flex flex-col gap-2 min-w-0">
-            <CategorySwipeBox
-              key={`upper-${outfitMode ? outfitSetKey : "wardrobe"}`}
-              label={(item) =>
-                item && normalizeCategory(item.category, item.name) === "dresses"
-                  ? "Dresses"
-                  : "Tops"
-              }
-              items={upperBodyItems}
-              selectedId={upperBodySelectedId}
-              onSelect={handleUpperBodySelect}
-              locked={upperBodyLocked}
-              onToggleLock={handleUpperBodyToggleLock}
-            />
-            <CategorySwipeBox
-              key={`bottoms-${outfitMode ? outfitSetKey : "wardrobe"}`}
-              label="Bottoms"
-              items={groups.bottoms}
-              selectedId={selected.bottoms?.id ?? null}
-              onSelect={(item) => handleSelect("bottoms", item)}
-              locked={Boolean(locked.bottoms)}
-              onToggleLock={() => handleToggleLock("bottoms")}
-            />
-            <CategorySwipeBox
-              key={`shoes-${outfitMode ? outfitSetKey : "wardrobe"}`}
-              label="Shoes"
-              items={groups.shoes}
-              selectedId={selected.shoes?.id ?? null}
-              onSelect={(item) => handleSelect("shoes", item)}
-              locked={Boolean(locked.shoes)}
-              onToggleLock={() => handleToggleLock("shoes")}
-              compact
-            />
-          </div>
+        <div className="flex w-full justify-center items-start gap-2">
+          {leftHasItems && (
+            <div className={columnClass}>
+              <CategorySwipeBox
+                key={`upper-${outfitMode ? outfitSetKey : "wardrobe"}`}
+                label={(item) =>
+                  item && normalizeCategory(item.category, item.name) === "dresses"
+                    ? "Dresses"
+                    : "Tops"
+                }
+                items={upperBodyItems}
+                selectedId={upperBodySelectedId}
+                onSelect={handleUpperBodySelect}
+                locked={upperBodyLocked}
+                onToggleLock={handleUpperBodyToggleLock}
+              />
+              <CategorySwipeBox
+                key={`bottoms-${outfitMode ? outfitSetKey : "wardrobe"}`}
+                label="Bottoms"
+                items={groups.bottoms}
+                selectedId={selected.bottoms?.id ?? null}
+                onSelect={(item) => handleSelect("bottoms", item)}
+                locked={Boolean(locked.bottoms)}
+                onToggleLock={() => handleToggleLock("bottoms")}
+              />
+              <CategorySwipeBox
+                key={`shoes-${outfitMode ? outfitSetKey : "wardrobe"}`}
+                label="Shoes"
+                items={groups.shoes}
+                selectedId={selected.shoes?.id ?? null}
+                onSelect={(item) => handleSelect("shoes", item)}
+                locked={Boolean(locked.shoes)}
+                onToggleLock={() => handleToggleLock("shoes")}
+                compact
+              />
+            </div>
+          )}
 
-          {/* Right: outerwear (beside tops) → accessories → bags */}
-          <div className="flex flex-col gap-2 min-w-0">
-            <CategorySwipeBox
-              key={`outerwear-${outfitMode ? outfitSetKey : "wardrobe"}`}
-              label="Outerwear"
-              items={groups.outerwear}
-              selectedId={selected.outerwear?.id ?? null}
-              onSelect={(item) => handleSelect("outerwear", item)}
-              locked={Boolean(locked.outerwear)}
-              onToggleLock={() => handleToggleLock("outerwear")}
-            />
-            <CategorySwipeBox
-              key={`accessories-${outfitMode ? outfitSetKey : "wardrobe"}`}
-              label="Accessories"
-              items={groups.accessories}
-              selectedId={selected.accessories?.id ?? null}
-              onSelect={(item) => handleSelect("accessories", item)}
-              locked={Boolean(locked.accessories)}
-              onToggleLock={() => handleToggleLock("accessories")}
-              compact
-            />
-            <CategorySwipeBox
-              key={`bags-${outfitMode ? outfitSetKey : "wardrobe"}`}
-              label="Bags"
-              items={groups.bags}
-              selectedId={selected.bags?.id ?? null}
-              onSelect={(item) => handleSelect("bags", item)}
-              locked={Boolean(locked.bags)}
-              onToggleLock={() => handleToggleLock("bags")}
-              compact
-            />
-          </div>
+          {rightHasItems && (
+            <div className={columnClass}>
+              <CategorySwipeBox
+                key={`outerwear-${outfitMode ? outfitSetKey : "wardrobe"}`}
+                label="Outerwear"
+                items={groups.outerwear}
+                selectedId={selected.outerwear?.id ?? null}
+                onSelect={(item) => handleSelect("outerwear", item)}
+                locked={Boolean(locked.outerwear)}
+                onToggleLock={() => handleToggleLock("outerwear")}
+              />
+              <CategorySwipeBox
+                key={`accessories-${outfitMode ? outfitSetKey : "wardrobe"}`}
+                label="Accessories"
+                items={groups.accessories}
+                selectedId={selected.accessories?.id ?? null}
+                onSelect={(item) => handleSelect("accessories", item)}
+                locked={Boolean(locked.accessories)}
+                onToggleLock={() => handleToggleLock("accessories")}
+                compact
+              />
+              <CategorySwipeBox
+                key={`bags-${outfitMode ? outfitSetKey : "wardrobe"}`}
+                label="Bags"
+                items={groups.bags}
+                selectedId={selected.bags?.id ?? null}
+                onSelect={(item) => handleSelect("bags", item)}
+                locked={Boolean(locked.bags)}
+                onToggleLock={() => handleToggleLock("bags")}
+                compact
+              />
+            </div>
+          )}
         </div>
         {outfitMode && outfits[outfitIndex]?.styleNotes && (
           <p className="mt-3 text-center text-xs" style={{ color: "var(--muted-foreground)", fontFamily: "var(--font-body)" }}>
