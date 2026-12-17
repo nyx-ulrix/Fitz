@@ -8,6 +8,16 @@ import type {
   WeatherData,
 } from "./types";
 import { httpErrorMessage, readResponsePayload } from "./http";
+import { isDemoToken, mergeDemoWardrobe } from "./demo";
+import { type AiProvider, aiKeyHeaders, ensureAiKey } from "./aiKeys";
+
+/** Endpoints that need the visitor's own AI key (prompted for if missing). */
+const KEY_FOR_PATH: Record<string, AiProvider> = {
+  "/api/analyze-image": "gemini",
+  "/api/classify-garment": "gemini",
+  "/api/outfit": "agnes",
+  "/api/try-on": "agnes",
+};
 
 const API_BASE = import.meta.env.VITE_API_BASE_URL ?? "";
 
@@ -32,10 +42,17 @@ async function request<T>(
   options: RequestInit = {},
   token?: string | null,
 ): Promise<T> {
+  const provider = KEY_FOR_PATH[path];
+  if (provider && !(await ensureAiKey(provider))) {
+    throw new Error(
+      `${provider === "gemini" ? "Gemini" : "Agnes AI"} key needed: add it to continue (Profile → AI keys).`,
+    );
+  }
   const response = await fetch(`${API_BASE}${path}`, {
     ...options,
     headers: {
       "Content-Type": "application/json",
+      ...aiKeyHeaders(),
       ...(token ? { Authorization: `Bearer ${token}` } : {}),
       ...(options.headers as Record<string, string>),
     },
@@ -171,12 +188,15 @@ export function generateTryOn(body: {
   });
 }
 
-export function fetchWardrobe(token: string) {
-  return request<WardrobeResult>(
+export async function fetchWardrobe(token: string) {
+  const result = await request<WardrobeResult>(
     "/api/wardrobe",
     { cache: "no-store" },
     token,
   );
+  return isDemoToken(token) && Array.isArray(result.items)
+    ? { ...result, items: mergeDemoWardrobe(result.items) }
+    : result;
 }
 
 export type AgnesStatus = {
@@ -193,6 +213,7 @@ export async function fetchAgnesStatus(force = false): Promise<AgnesStatus> {
   const suffix = force ? "?force=1" : "";
   const response = await fetch(`${API_BASE}/api/agnes-status${suffix}`, {
     cache: "no-store",
+    headers: aiKeyHeaders(),
   });
   const { data, rawText } = await readResponsePayload(response);
   if (data && typeof data === "object") {

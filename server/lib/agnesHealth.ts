@@ -3,11 +3,7 @@
  * Cached briefly so the home screen can probe without hammering the provider.
  */
 
-import {
-  AGNES_API_KEY,
-  AGNES_ENDPOINT,
-  HAS_AGNES_API_KEY,
-} from "./env.js";
+import { AGNES_ENDPOINT } from "./env.js";
 
 const PROBE_TIMEOUT_MS = 10_000;
 const CACHE_MS = 60_000;
@@ -24,7 +20,13 @@ export type AgnesStatus = {
 const USER_MESSAGE =
   "Outfit generation and Try it on are unavailable because Agnes AI is down. Please try again later.";
 
-let cache: { expiresAt: number; status: AgnesStatus } | null = null;
+// Keyed by the visitor's own key; cleared when it grows (ponytail: no LRU needed at this scale).
+const cache = new Map<string, { expiresAt: number; status: AgnesStatus }>();
+
+function remember(apiKey: string, status: AgnesStatus, ms: number) {
+  if (cache.size > 200) cache.clear();
+  cache.set(apiKey, { expiresAt: Date.now() + ms, status });
+}
 
 export function agnesUnavailableResponse(details?: string) {
   return {
@@ -51,23 +53,33 @@ function statusNow(
   };
 }
 
-export async function getAgnesStatus(options?: {
-  force?: boolean;
-}): Promise<AgnesStatus> {
-  if (!options?.force && cache && cache.expiresAt > Date.now()) {
-    return cache.status;
-  }
+export const AGNES_KEY_MISSING_MESSAGE =
+  "Add your own Agnes AI key under Profile → AI keys to use outfit generation and Try it on.";
 
-  if (!HAS_AGNES_API_KEY || !AGNES_API_KEY) {
-    const status = statusNow({
+export function agnesKeyMissingResponse() {
+  return {
+    error: "Agnes AI key missing",
+    code: "AGNES_KEY_MISSING" as const,
+    details: AGNES_KEY_MISSING_MESSAGE,
+  };
+}
+
+export async function getAgnesStatus(
+  apiKey: string,
+  options?: { force?: boolean },
+): Promise<AgnesStatus> {
+  if (!apiKey) {
+    return statusNow({
       available: false,
       configured: false,
       code: "not_configured",
-      message:
-        "Agnes AI is not configured. Outfit generation and Try it on cannot run until AGNES_API_KEY is set.",
+      message: AGNES_KEY_MISSING_MESSAGE,
     });
-    cache = { expiresAt: Date.now() + CACHE_MS, status };
-    return status;
+  }
+
+  const cached = cache.get(apiKey);
+  if (!options?.force && cached && cached.expiresAt > Date.now()) {
+    return cached.status;
   }
 
   const controller = new AbortController();
@@ -77,7 +89,7 @@ export async function getAgnesStatus(options?: {
     const response = await fetch(AGNES_ENDPOINT, {
       method: "POST",
       headers: {
-        Authorization: `Bearer ${AGNES_API_KEY}`,
+        Authorization: `Bearer ${apiKey}`,
         "Content-Type": "application/json",
       },
       body: JSON.stringify({
@@ -96,7 +108,7 @@ export async function getAgnesStatus(options?: {
         configured: true,
         code: "auth",
         message:
-          "Agnes AI rejected the API key. Outfit generation and Try it on cannot run until the key is fixed.",
+          "Agnes AI rejected your API key. Check it under Profile → AI keys.",
       });
     } else if (response.status >= 500 || response.status === 429) {
       status = statusNow({
@@ -122,7 +134,7 @@ export async function getAgnesStatus(options?: {
       });
     }
 
-    cache = { expiresAt: Date.now() + CACHE_MS, status };
+    remember(apiKey, status, CACHE_MS);
     return status;
   } catch {
     const status = statusNow({
@@ -131,22 +143,9 @@ export async function getAgnesStatus(options?: {
       code: "unreachable",
       message: USER_MESSAGE,
     });
-    cache = { expiresAt: Date.now() + Math.min(CACHE_MS, 30_000), status };
+    remember(apiKey, status, 30_000);
     return status;
   } finally {
     clearTimeout(timer);
   }
-}
-
-/** Mark Agnes as down after a live feature call fails (keeps the banner in sync). */
-export function markAgnesUnavailable(details?: string) {
-  cache = {
-    expiresAt: Date.now() + Math.min(CACHE_MS, 30_000),
-    status: statusNow({
-      available: false,
-      configured: HAS_AGNES_API_KEY,
-      code: "unavailable",
-      message: details?.trim() || USER_MESSAGE,
-    }),
-  };
 }

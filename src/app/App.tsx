@@ -1,3 +1,5 @@
+import { AiKeyPrompt } from "./components/AiKeyPrompt";
+import { isDemoToken } from "./lib/demo";
 import { useState, useEffect } from "react";
 import { Shirt, Users, Sparkles } from "lucide-react";
 import { motion, AnimatePresence } from "motion/react";
@@ -62,6 +64,26 @@ function AppInner() {
   return (
     <div className="flex flex-col" style={{ height: "100dvh", background: "var(--background)" }}>
       <div className="relative flex flex-col flex-1 overflow-hidden" style={{ maxWidth: 480, width: "100%", margin: "0 auto" }}>
+        {isDemoToken(token) && (
+          <div
+            role="status"
+            className="mx-4 mt-3 rounded-2xl px-3.5 py-2.5 flex items-center gap-2"
+            style={{ background: "rgba(220,104,131,0.12)", border: "1.5px solid rgba(220,104,131,0.45)" }}
+          >
+            <Sparkles size={14} className="flex-shrink-0" style={{ color: "var(--accent)" }} />
+            <p className="flex-1 text-xs" style={{ color: "var(--foreground)", fontFamily: "var(--font-body)" }}>
+              <span style={{ fontWeight: 700 }}>Demo account:</span> your changes stay in this browser and are cleared when you leave.
+            </p>
+            <button
+              type="button"
+              onClick={() => void signOut()}
+              className="text-xs flex-shrink-0"
+              style={{ color: "var(--accent)", fontFamily: "var(--font-body)", fontWeight: 700 }}
+            >
+              Exit
+            </button>
+          </div>
+        )}
         <div className="flex-1 overflow-y-auto relative" style={{ overscrollBehavior: "contain", scrollbarWidth: "none" }}>
           <AnimatePresence mode="wait">
             <motion.div key={activeScreen} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -6 }} transition={{ duration: 0.16 }} style={{ minHeight: "100%" }}>
@@ -161,6 +183,7 @@ export default function App() {
     <AuthProvider>
       <AppProvider>
         <AppInner />
+        <AiKeyPrompt />
       </AppProvider>
     </AuthProvider>
   );

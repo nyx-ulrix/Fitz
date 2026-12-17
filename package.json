@@ -12,6 +12,8 @@
     "predev:web": "node scripts/package-react-app.mjs",
     "predev:api": "npx --yes kill-port 3001",
     "dev:api": "tsx watch server/index.ts",
+    "check": "tsx server/byo-keys.check.ts && tsx src/app/lib/demo.check.ts",
+    "start": "tsx server/index.ts",
     "deploy:functions": "npx supabase functions deploy make-server-09284421 --project-ref aparlrlekvlgturuoxyl --no-verify-jwt",
     "deploy:supabase": "npm run deploy:functions",
     "deploy:web": "npm run build && npx vercel --prod"

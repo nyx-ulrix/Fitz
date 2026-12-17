@@ -39,6 +39,22 @@ async function getUser(authHeader: string | null) {
   return user;
 }
 
+// The public demo account (app_metadata.demo = true, set with the service role)
+// is read-only: every write is refused here and again by database triggers.
+app.use("*", async (c, next) => {
+  if (c.req.method === "GET" || c.req.method === "OPTIONS" || c.req.path.includes("/auth/")) {
+    return next();
+  }
+  const user = await getUser(c.req.header("Authorization") ?? null);
+  if (user?.app_metadata?.demo === true) {
+    return c.json(
+      { error: "Demo account is read-only", code: "DEMO_READ_ONLY" },
+      403,
+    );
+  }
+  return next();
+});
+
 app.get("/health", (c) => c.json({ status: "ok" }));
 
 app.post("/auth/signup", async (c) => {

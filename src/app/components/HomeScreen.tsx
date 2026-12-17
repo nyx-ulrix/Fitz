@@ -94,7 +94,11 @@ export function HomeScreen({ onNavigate }: HomeScreenProps) {
     [generate, checkAgnes],
   );
 
-  const agnesDown = agnesStatus != null && !agnesStatus.available;
+  // No key yet is not "down": Dress me / Try it on stay enabled and ask for the key.
+  const agnesDown =
+    agnesStatus != null &&
+    !agnesStatus.available &&
+    agnesStatus.code !== "not_configured";
 
   return (
     <div className="flex flex-col pb-8">
@@ -181,7 +185,9 @@ export function HomeScreen({ onNavigate }: HomeScreenProps) {
                   fontWeight: 700,
                 }}
               >
-                Agnes AI is down
+                {agnesStatus?.code === "auth"
+                    ? "Agnes AI key rejected"
+                    : "Agnes AI is down"}
               </p>
               <p
                 className="text-xs mt-1"

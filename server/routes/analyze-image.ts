@@ -1,4 +1,5 @@
 import type { Context } from "hono";
+import { geminiKey } from "../lib/aiKeys.js";
 import { GEMINI_MODEL_APPEARANCE } from "../lib/env.js";
 import type { AppearanceAnalysisResult } from "../lib/aiTypes.js";
 import {
@@ -7,7 +8,6 @@ import {
   generateGeminiJson,
   geminiConfigError,
   parseDataUrl,
-  requireGeminiApiKey,
   resolveGeminiModel,
   type ResponseSchema,
 } from "../lib/gemini.js";
@@ -132,11 +132,8 @@ function validateAppearance(raw: unknown): AppearanceAnalysisResult | null {
 
 export async function analyzeImageRoute(c: Context) {
   try {
-    try {
-      requireGeminiApiKey();
-    } catch {
-      return c.json(geminiConfigError(), 500);
-    }
+    const apiKey = geminiKey(c);
+    if (!apiKey) return c.json(geminiConfigError(), 401);
 
     const model = resolveGeminiModel(
       GEMINI_MODEL_APPEARANCE,
@@ -172,6 +169,7 @@ export async function analyzeImageRoute(c: Context) {
     }
 
     const parsed = await generateGeminiJson({
+      apiKey,
       model,
       systemInstruction: SYSTEM_PROMPT,
       userPrompt: USER_PROMPT,

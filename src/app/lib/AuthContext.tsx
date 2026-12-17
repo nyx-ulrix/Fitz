@@ -1,6 +1,7 @@
 import { createContext, useContext, useState, useEffect, ReactNode } from "react";
 import { api } from "./api";
 import { supabase } from "./supabaseClient";
+import { clearDemoChanges } from "./demo";
 
 interface Profile {
   id: string;
@@ -130,6 +131,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const signOut = async () => {
     await supabase.auth.signOut();
+    clearDemoChanges();
     setToken(null);
     setProfile(null);
   };

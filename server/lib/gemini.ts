@@ -1,8 +1,7 @@
 /**
  * Shared Google AI Studio Gemini helper for appearance analysis + garment classification.
  *
- * IMPORTANT: Use a Google AI Studio API key from a project with NO billing attached.
- * Do not enable Vertex AI or Cloud billing — this module has no paid-provider fallback.
+ * The API key is the visitor's own (sent per request, see aiKeys.ts).
  * Models are allowlisted to free-tier-friendly Flash variants only.
  */
 
@@ -11,8 +10,21 @@ import {
   SchemaType,
   type ResponseSchema,
 } from "@google/generative-ai";
-import { HAS_GEMINI_API_KEY, GEMINI_API_KEY } from "./env.js";
 import { isRecord, parseJsonResponse } from "./utils.js";
+import { SUPABASE_URL } from "./env.js";
+
+/** Only fetch garment images from our own Supabase storage (or Unsplash demo images): no open proxy. */
+export function isAllowedImageUrl(imageUrl: string) {
+  let url: URL;
+  try {
+    url = new URL(imageUrl);
+  } catch {
+    return false;
+  }
+  if (url.protocol !== "https:") return false;
+  const ownHost = SUPABASE_URL ? new URL(SUPABASE_URL).host : "";
+  return url.host === ownHost || url.host === "images.unsplash.com";
+}
 
 export const GEMINI_FREE_MODELS = [
   "gemini-2.5-flash",
@@ -38,20 +50,11 @@ export class GeminiRequestError extends Error {
 
 export function geminiConfigError() {
   return {
-    error: "Gemini API key is not configured",
+    error: "Gemini API key missing",
+    code: "GEMINI_KEY_MISSING" as const,
     details:
-      "Set GEMINI_API_KEY to a Google AI Studio key from a non-billed project, then restart the API server.",
+      "Add your own Google AI Studio key under Profile → AI keys (it stays in this browser).",
   };
-}
-
-export function requireGeminiApiKey() {
-  if (!HAS_GEMINI_API_KEY || !GEMINI_API_KEY) {
-    throw new GeminiRequestError(
-      "Gemini API key is not configured. Set GEMINI_API_KEY from a non-billed Google AI Studio project.",
-      500,
-    );
-  }
-  return GEMINI_API_KEY;
 }
 
 export function resolveGeminiModel(
@@ -79,10 +82,20 @@ export async function fetchImageAsInlineData(imageUrl: string) {
     return parseDataUrl(imageUrl);
   }
 
+  if (!isAllowedImageUrl(imageUrl)) {
+    throw new GeminiRequestError(
+      "Garment image must be a data URL or come from this app's storage",
+      400,
+    );
+  }
+
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 20_000);
   try {
-    const response = await fetch(imageUrl, { signal: controller.signal });
+    const response = await fetch(imageUrl, {
+      signal: controller.signal,
+      redirect: "error",
+    });
     if (!response.ok) {
       throw new GeminiRequestError(
         `Could not fetch garment image (${response.status})`,
@@ -110,6 +123,7 @@ export async function fetchImageAsInlineData(imageUrl: string) {
 }
 
 type GenerateJsonOptions = {
+  apiKey: string;
   model: GeminiFreeModel;
   systemInstruction: string;
   userPrompt: string;
@@ -122,8 +136,7 @@ type GenerateJsonOptions = {
 export async function generateGeminiJson(
   options: GenerateJsonOptions,
 ): Promise<unknown> {
-  const apiKey = requireGeminiApiKey();
-  const genAI = new GoogleGenerativeAI(apiKey);
+  const genAI = new GoogleGenerativeAI(options.apiKey);
   const model = genAI.getGenerativeModel({
     model: options.model,
     systemInstruction: options.systemInstruction,
@@ -185,12 +198,7 @@ export function asErrorResponse(error: unknown) {
     return {
       status: error.status as 400 | 500 | 502,
       body: {
-        error:
-          error.status === 500
-            ? "Gemini API key is not configured"
-            : error.status === 400
-              ? error.message
-              : "AI request failed",
+        error: error.status === 400 ? error.message : "AI request failed",
         details: error.message,
       },
     };

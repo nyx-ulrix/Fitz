@@ -21,6 +21,7 @@ import { api } from "../lib/api";
 import { appearanceFromProfile } from "../lib/analysisAdapter";
 import { readImage } from "../lib/images";
 import { uploadGarmentImage, validateGarmentImage } from "../lib/wardrobeStorage";
+import { AiKeysPanel } from "./AiKeysPanel";
 
 const EDUCATION_TIPS = [
   { title: "Dressing for your silhouette", tag: "Body Shape", read: true },
@@ -546,6 +547,10 @@ export function ProfileScreen({ onSignOut }: ProfileScreenProps = {}) {
           </div>
         </>
       )}
+
+      <div className="px-5 mt-6">
+        <AiKeysPanel />
+      </div>
 
       <div className="px-5 mt-6">
         <p className="text-xs mb-3" style={{ color: "var(--muted-foreground)", fontFamily: "var(--font-body)", textTransform: "uppercase", letterSpacing: "0.08em" }}>Settings</p>

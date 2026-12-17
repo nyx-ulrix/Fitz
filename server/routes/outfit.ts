@@ -1,14 +1,13 @@
 import type { Context } from "hono";
 import { resolveItemImage } from "../lib/storage.js";
 import {
-  AGNES_API_KEY,
   AGNES_ENDPOINT,
-  HAS_AGNES_API_KEY,
 } from "../lib/env.js";
+import { agnesKey } from "../lib/aiKeys.js";
 import {
   agnesUnavailableResponse,
   isAgnesTransportFailure,
-  markAgnesUnavailable,
+  agnesKeyMissingResponse,
 } from "../lib/agnesHealth.js";
 import { requireAuthUserId } from "../lib/requestAuth.js";
 import { getUserWardrobeItems } from "../lib/userWardrobe.js";
@@ -32,7 +31,7 @@ function slimWardrobeItem(item: Record<string, unknown>) {
   };
 }
 
-async function askAgnesForOutfits(prompt: string) {
+async function askAgnesForOutfits(apiKey: string, prompt: string) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), AGNES_TIMEOUT_MS);
 
@@ -40,7 +39,7 @@ async function askAgnesForOutfits(prompt: string) {
     const aiResponse = await fetch(AGNES_ENDPOINT, {
       method: "POST",
       headers: {
-        Authorization: `Bearer ${AGNES_API_KEY}`,
+        Authorization: `Bearer ${apiKey}`,
         "Content-Type": "application/json",
       },
       body: JSON.stringify({
@@ -77,11 +76,6 @@ async function askAgnesForOutfits(prompt: string) {
     }
 
     return parseJsonResponse(rawText);
-  } catch (error: unknown) {
-    if (isAgnesTransportFailure(error)) {
-      markAgnesUnavailable();
-    }
-    throw error;
   } finally {
     clearTimeout(timer);
   }
@@ -262,15 +256,9 @@ function applyMustWearIds(
 
 export async function outfitRoute(c: Context) {
   try {
-    if (!HAS_AGNES_API_KEY) {
-      return c.json(
-        {
-          ...agnesUnavailableResponse(
-            "Agnes AI is not configured. Outfit generation cannot run until AGNES_API_KEY is set.",
-          ),
-        },
-        503,
-      );
+    const apiKey = agnesKey(c);
+    if (!apiKey) {
+      return c.json(agnesKeyMissingResponse(), 401);
     }
 
     const auth = await requireAuthUserId(c);
@@ -432,7 +420,7 @@ Return this exact JSON structure:
 
     let parsed: unknown;
     try {
-      parsed = await askAgnesForOutfits(prompt);
+      parsed = await askAgnesForOutfits(apiKey, prompt);
     } catch (error: unknown) {
       const message =
         error instanceof Error ? error.message : "Outfit generation failed";
@@ -541,9 +529,6 @@ Return this exact JSON structure:
     });
   } catch (error: unknown) {
     if (isAgnesTransportFailure(error)) {
-      markAgnesUnavailable(
-        error instanceof Error ? error.message : undefined,
-      );
       return c.json(agnesUnavailableResponse(), 503);
     }
     return c.json(

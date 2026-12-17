@@ -16,7 +16,7 @@ export function createApp() {
     cors({
       origin: "*",
       allowMethods: ["GET", "POST", "OPTIONS"],
-      allowHeaders: ["Content-Type", "Authorization"],
+      allowHeaders: ["Content-Type", "Authorization", "X-Gemini-Key", "X-Agnes-Key"],
     }),
   );
 

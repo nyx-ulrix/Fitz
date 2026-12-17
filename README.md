@@ -1,7 +1,35 @@
 # Fitz
 
-**Live app:** [https://fitz-bay.vercel.app](https://fitz-bay.vercel.app)  
-**Demo:** [https://youtube.com/shorts/G7IjoVkLWKU](https://youtube.com/shorts/G7IjoVkLWKU)
+**An AI wardrobe stylist that dresses you from the clothes you already own: personal colour analysis from a photo, a swipeable mix-and-match closet, weather-aware outfit generation and virtual try-on.**
+
+**Live app:** [fitz-bay.vercel.app](https://fitz-bay.vercel.app) · **Demo video:** [YouTube short](https://youtube.com/shorts/G7IjoVkLWKU) · **Docs:** [Architecture](docs/ARCHITECTURE.md) · [API](docs/API.md) · [Guides](docs/GUIDES.md) · [Troubleshooting](docs/TROUBLESHOOTING.md)
+
+> **Try it without signing up:** press **Try the demo** on the welcome screen. It opens a shared, read-only demo closet; anything you change stays in your browser tab and is gone when you leave.
+>
+> **Bring your own key.** Gemini and Agnes AI keys are entered by each visitor in a popup the first time a feature needs one. They live in that browser's localStorage and are sent per request; the server never stores them and has no owner key to fall back on.
+
+<!-- MEDIA -->
+
+## Skills demonstrated
+
+- **Languages:** TypeScript (React front end and Node back end), SQL (Supabase schema and storage policies).
+- **Frameworks & services:** React 18, Vite 6, Tailwind CSS 4, Motion, Hono (Node + Vercel serverless), Supabase (Auth, Edge Functions, Storage, Postgres), Google Gemini 2.5 Flash, Agnes AI chat + image APIs, Open-Meteo.
+- **Techniques:** multi-model AI orchestration with JSON-schema-constrained output and server-side validation, bring-your-own-key design with per-request headers, graceful degradation when an AI provider is down (health probe + banner), SSRF-safe image fetching, mobile-first gesture UI, one codebase deployable as a serverless function or a single Node process.
+
+## Architecture
+
+```mermaid
+flowchart LR
+  B["React SPA<br/>(keys in localStorage)"] -- "auth, wardrobe, jams" --> EF["Supabase Edge Function"]
+  B -- "/api/* + X-Gemini-Key / X-Agnes-Key" --> H["Hono API<br/>(Vercel fn or Node)"]
+  H --> GEM["Gemini 2.5 Flash<br/>colour + garment analysis"]
+  H --> AG["Agnes AI<br/>outfits + try-on images"]
+  H --> OM["Open-Meteo weather"]
+  H -- "service role, server only" --> DB[("Supabase KV + Storage")]
+  EF --> DB
+```
+
+More diagrams (Dress me sequence, key handling) in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 ---
 
@@ -66,7 +94,7 @@ Fitz uses a modular AI architecture where each model is responsible for a specif
   - Colour profile generation from user images.
   - Clothing classification validation when items are recategorized.
   - Constrained to avoid inferring sensitive attributes (e.g., race or identity).
-  - Free-tier AI Studio path only (allowlisted Flash models; no Vertex / paid fallback).
+  - Allowlisted Flash models only, called with the visitor's own AI Studio key.
 - **Agnes AI:**
   - Outfit generation using structured wardrobe inputs.
   - Image-based virtual try-on generation.
@@ -133,8 +161,9 @@ This separation ensures reliability: non-generative features (wardrobe, browsing
 | **Wardrobe** | Add / edit / drag-retag items; sections closed by default | Supabase |
 | **Style Jams** | Plan looks with friends | Supabase Edge Functions |
 | **Agnes health check** | Banner when outfit / try-on AI is down | `GET /api/agnes-status` |
+| **Bring-your-own AI keys** | Key popup on first use of an AI feature; edit in Profile → AI keys | Browser localStorage |
 
-Gemini flows are intentionally **free-tier only** (AI Studio key, no Vertex / billing fallback). Outfit generation and try-on remain on **Agnes**.
+Gemini handles perception (photo and garment analysis) and Agnes handles generation (outfits and try-on). Both run on the visitor's own keys.
 
 ---
 
@@ -156,8 +185,8 @@ Fitz/
 ├── api/[[...route]].ts      # Vercel serverless entry → Hono app
 ├── server/
 │   ├── app.ts               # Route registration
-│   ├── index.ts             # Local API server (port 3001)
-│   ├── lib/                 # env, Gemini, Agnes health, Supabase helpers
+│   ├── index.ts             # Node server (dev API on 3001; prod also serves dist/)
+│   ├── lib/                 # env, BYO keys, Gemini, Agnes health, Supabase helpers
 │   └── routes/              # weather, analyze-image, classify, outfit, try-on, …
 ├── src/app/
 │   ├── App.tsx              # Auth gate + bottom nav
@@ -166,12 +195,25 @@ Fitz/
 │   ├── hooks/               # useOutfitGeneration
 │   └── lib/                 # fitzApi, AuthContext, adapters, types
 ├── supabase/                # Migrations, edge functions, seed
+├── deploy/deployer.json     # Self-hosted Deployer manifest
+├── docs/                    # Architecture, API, guides, troubleshooting, media
 ├── .env.example
 ├── vercel.json
 └── package.json
 ```
 
 ---
+
+## Public demo account
+
+**Try the demo** (welcome and log-in screens) signs in to one shared account, `demo@fitz.example`. Its credentials are public on purpose (`src/app/lib/demo.ts`, overridable with `VITE_DEMO_EMAIL` / `VITE_DEMO_PASSWORD`) because the account cannot change anything:
+
+- **Database:** `supabase/migrations/20261218000000_read_only_demo_account.sql` marks the demo by `app_metadata.demo = true` (only the service role can set that) and adds a trigger on the KV table that refuses any insert, update or delete touching the demo user's rows, even from the service role; restrictive RLS policies block its storage writes; a trigger on `auth.users` blocks changing its email, password or metadata, or deleting it.
+- **Edge Function:** every non-GET request from the demo user gets `403 DEMO_READ_ONLY`.
+- **App:** in demo mode writes never leave the browser. `src/app/lib/demo.ts` keeps them in memory and layers them over the server data, so adding, editing and deleting still work; reloading, closing the tab or pressing **Exit** clears them. A banner says so.
+- AI features in the demo use the same bring-your-own-key popup.
+
+To edit the demo data yourself, run `alter table auth.users disable trigger protect_demo_account;` and temporarily drop the `demo` flag in SQL, change what you need, then restore both.
 
 ## Download as a React application
 
@@ -197,8 +239,7 @@ npm run dev
 - Node.js 20+ recommended
 - npm
 - A Supabase project
-- Google AI Studio API key (**non-billed** project) for analysis / classify
-- Agnes AI API key for Dress me / Try it on
+- Your own Google AI Studio key (analysis / classify) and Agnes AI key (Dress me / Try it on), pasted into the app when asked
 
 ---
 
@@ -207,7 +248,7 @@ npm run dev
 ```bash
 npm install
 cp .env.example .env
-# Fill in keys in .env (see Environment variables below)
+# Fill in the Supabase values in .env (see Environment variables below)
 
 npm run dev
 ```
@@ -237,23 +278,14 @@ Useful scripts:
 
 Copy `.env.example` to `.env`. Never commit `.env`.
 
-### Gemini (appearance + classify only)
+### AI keys (bring your own)
 
-| Variable | Required | Notes |
-| --- | --- | --- |
-| `GEMINI_API_KEY` | Yes (for those features) | Google AI Studio key from a **non-billed** project |
-| `GEMINI_MODEL_APPEARANCE` | No | Default `gemini-2.5-flash`. Allowlist: `gemini-2.5-flash`, `gemini-2.5-flash-lite` |
-| `GEMINI_MODEL_CLASSIFY` | No | Same allowlist |
+There are no `GEMINI_API_KEY` / `AGNES_API_KEY` server variables. Each visitor is asked for a key in a popup the first time they use a feature that needs it (and can change it under **Profile → AI keys**). Optional server settings:
 
-Missing key → clear **500** config error (no paid fallback). Invalid model → **400**.
-
-### Agnes (outfit + try-on only)
-
-| Variable | Required | Notes |
-| --- | --- | --- |
-| `AGNES_API_KEY` | Yes (for Dress me / Try it on) | |
-| `AGNES_ENDPOINT` | No | Default chat completions URL |
-| `AGNES_IMAGE_ENDPOINT` | No | Default image generations URL |
+| Variable | Notes |
+| --- | --- |
+| `GEMINI_MODEL_APPEARANCE` / `GEMINI_MODEL_CLASSIFY` | Default `gemini-2.5-flash`. Allowlist: `gemini-2.5-flash`, `gemini-2.5-flash-lite` |
+| `AGNES_ENDPOINT` / `AGNES_IMAGE_ENDPOINT` | Default Agnes chat / image URLs |
 
 ### Supabase
 
@@ -272,7 +304,7 @@ Dashboard path: **Project Settings → API → `service_role` (secret)**.
 
 | Variable | Notes |
 | --- | --- |
-| `API_PORT` | Local only (default `3001`). Skip on Vercel. |
+| `API_PORT` / `PORT` | Node server port (default `3001`; Deployer sets `PORT`). Skip on Vercel. |
 | `VITE_API_BASE_URL` | Leave empty in production when API is same-origin (`/api`). |
 
 ### Vercel
@@ -286,36 +318,24 @@ Do **not** upload `API_PORT` or comment lines as env vars.
 
 ## API reference
 
-All routes are under `/api` (local proxy or Vercel).
+Full request/response shapes, headers and error codes: [docs/API.md](docs/API.md).
 
-| Method | Path | Auth | Description |
+| Method | Path | Needs | Description |
 | --- | --- | --- | --- |
-| `GET` | `/api/health` | No | Liveness |
-| `GET` | `/api/agnes-status` | No | Agnes reachability (`?force=1` bypasses cache) |
-| `GET` | `/api/weather` | No | Open-Meteo styling context (`?latitude=&longitude=`, default Singapore) |
-| `POST` | `/api/analyze-image` | No* | Gemini appearance JSON (`{ imageDataUrl }`) |
-| `POST` | `/api/classify-garment` | No* | Gemini garment JSON (`{ imageUrl, name? }`) |
+| `GET` | `/api/health` | | Liveness |
+| `GET` | `/api/agnes-status` | Agnes key | Agnes reachability (`?force=1` bypasses cache) |
+| `GET` | `/api/weather` | | Open-Meteo styling context (`?latitude=&longitude=`, default Singapore) |
+| `POST` | `/api/analyze-image` | Gemini key | Appearance / colour analysis |
+| `POST` | `/api/classify-garment` | Gemini key | Garment tagging (own-storage images only) |
 | `GET` | `/api/wardrobe` | Bearer | User wardrobe items |
-| `POST` | `/api/outfit` | Bearer | Agnes outfit generation |
-| `POST` | `/api/try-on` | No* | Agnes virtual try-on |
+| `POST` | `/api/outfit` | Bearer + Agnes key | Outfit generation |
+| `POST` | `/api/try-on` | Agnes key | Virtual try-on |
 
-\*Prefer calling these from the app; protect secrets on the server.
+### When a key is missing or Agnes is down
 
-### Weather response (shape)
-
-Returns Open-Meteo-backed JSON with `source`, `location`, `current`, `styleContext`, and `fallback`. The client also flattens fields for outfit prompt text.
-
-### Appearance analysis (Gemini)
-
-Returns validated fields only, e.g. `skinToneDepth`, `undertone`, `contrastLevel`, `recommendedColors`, `avoidColors`, `stylingDirection`, `confidenceNotes`. The client maps these to legacy aliases for outfit prompts / profile UI.
-
-### Agnes down behaviour
-
-- Home shows an **“Agnes AI is down”** banner with **Check again**
-- Dress me / Try it on are disabled while unavailable
-- Failed outfit / try-on calls return `code: "AGNES_UNAVAILABLE"` (HTTP 503) when the model is unreachable
-
-Gemini and weather keep working independently.
+- No key saved: the action opens the key popup, then continues. The API itself answers `401` with `GEMINI_KEY_MISSING` / `AGNES_KEY_MISSING`.
+- Key rejected or Agnes unreachable: Home shows a banner with **Check again** and Dress me / Try it on are disabled; failed calls return `503 AGNES_UNAVAILABLE`.
+- Wardrobe, Mix & Match, weather and Style Jams never need a key.
 
 ---
 
@@ -325,7 +345,7 @@ Gemini and weather keep working independently.
 2. **Home (Generate)** — Mix & Match grids, Dress me, Try it on, weather context, Agnes status  
 3. **Wardrobe** — categories (collapsed by default), add/edit, drag to retag (Gemini classify)  
 4. **Style Jams** — social outfit planning  
-5. **Profile** — photo, colour results, sign out  
+5. **Profile** — photo, colour results, AI keys, sign out  
 
 Bottom nav: Wardrobe · **Generate (home)** · Jams. Profile opens from the avatar.
 
@@ -361,7 +381,7 @@ Auth and profile flows use Supabase; wardrobe / outfit server routes use the ser
 ## Deployment (Vercel)
 
 1. Link the repo / run `npx vercel`.  
-2. Set env vars (Gemini, Agnes, Supabase `VITE_*` + server keys).  
+2. Set the Supabase env vars (`VITE_*` + server keys). No AI keys needed.  
 3. Deploy:
 
 ```bash
@@ -371,44 +391,29 @@ npm run deploy:web
 
 `vercel.json` builds to `dist/` and SPA-rewrites non-`/api` routes to `index.html`. The Hono app is served from `api/[[...route]].ts`.
 
+## Deployment (Deployer / any Node host)
+
+`deploy/deployer.json` runs the app as one Node process: `npm ci && npm run build`, then `npx tsx server/index.ts`, which serves `/api/*` and the built SPA on `$PORT` (health: `/api/health`). Needs only the Supabase variables; `VITE_*` at build time, `SUPABASE_SERVICE_ROLE_KEY` at runtime and never in the client.
+
 ---
 
-## AI provider policy (important)
+## AI provider policy
 
-| Capability | Provider | Billing note |
+| Capability | Provider | Key |
 | --- | --- | --- |
-| Appearance analysis | Gemini AI Studio | Keep project **unbilled**; allowlisted Flash models only |
-| Garment classify | Gemini AI Studio | Same |
-| Weather | Open-Meteo | Free, no API key |
-| Outfit generation | Agnes | Paid / key-based as per Agnes |
-| Virtual try-on | Agnes | Same |
-
-There is **no** Vertex AI path and **no** silent paid fallback for Gemini features.
+| Appearance analysis, garment classify | Gemini (allowlisted Flash models only) | Visitor's own |
+| Outfit generation, virtual try-on | Agnes AI | Visitor's own |
+| Weather | Open-Meteo | None |
 
 ---
 
 ## Troubleshooting
 
+See [docs/TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md) for the full table and FAQ. The common ones:
+
 | Symptom | What to check |
 | --- | --- |
-| Analysis / classify 500 “Gemini API key is not configured” | `GEMINI_API_KEY` in `.env`, restart API |
-| Model not allowed (400) | Use only `gemini-2.5-flash` or `gemini-2.5-flash-lite` |
-| Dress me / Try it on fail; Agnes banner | `AGNES_API_KEY`, Agnes status at `/api/agnes-status`, network |
-| Empty wardrobe / outfit 422 | `SUPABASE_SERVICE_ROLE_KEY`, user has items, migrations applied |
-| Auth / blank app | `VITE_SUPABASE_URL` + `VITE_SUPABASE_ANON_KEY`, rebuild after changing `VITE_*` |
-| `/api` 404 in prod | Vercel function `api/[[...route]].ts` deployed; env set for Production |
-| Local API port busy | `predev:api` kills 3001; or set `API_PORT` |
-
----
-
-## Development notes
-
-- Prefer existing patterns in `server/lib` and `src/app/lib/fitzApi.ts`.  
-- Do not put service role or Agnes/Gemini secrets in `VITE_*` variables.  
-- Graphify / `graphify-out` artifacts are gitignored local tooling output.  
-
----
-
-## License / origin
-
-Originally scaffolded from a Figma Make export. The product name is **Fitz**.
+| "Gemini key needed" / "Agnes AI key needed" | The key popup was closed; retry the action, or add keys in Profile → AI keys |
+| Agnes banner | Key rejected (check it) or Agnes down (Check again later) |
+| `/api/wardrobe` 500 "Server configuration error" | `SUPABASE_SERVICE_ROLE_KEY` on the server |
+| Blank app / config screen | `VITE_SUPABASE_URL` + `VITE_SUPABASE_ANON_KEY` at build time |

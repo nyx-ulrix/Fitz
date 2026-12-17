@@ -1,5 +1,6 @@
 import { isSupabaseConfigured, supabaseAnonKey, supabaseProjectUrl } from "./supabaseConfig";
 import { httpErrorMessage, readResponsePayload } from "./http";
+import { handleDemoWrite, isDemoToken, mergeDemoResponse } from "./demo";
 
 const BASE = isSupabaseConfigured()
   ? `${supabaseProjectUrl}/functions/v1/make-server-09284421`
@@ -8,6 +9,16 @@ const BASE = isSupabaseConfigured()
 async function request(path: string, options: RequestInit = {}, token?: string | null) {
   if (!BASE) {
     throw new Error("Supabase is not configured for this deployment.");
+  }
+  const demo = isDemoToken(token);
+  if (demo) {
+    // Demo account: writes stay in this tab's memory (the server refuses them anyway).
+    const handled = handleDemoWrite(
+      path,
+      options.method ?? "GET",
+      typeof options.body === "string" ? JSON.parse(options.body) : {},
+    );
+    if (handled) return handled;
   }
   const headers: Record<string, string> = {
     "Content-Type": "application/json",
@@ -25,7 +36,7 @@ async function request(path: string, options: RequestInit = {}, token?: string |
       payload.error ?? httpErrorMessage(res, rawText, "Request failed"),
     );
   }
-  return payload;
+  return demo ? mergeDemoResponse(path, payload) : payload;
 }
 
 export const api = {
@@ -86,6 +97,16 @@ export const api = {
     request(`/jams/${id}`, { method: "DELETE" }, token),
 
   uploadClothingImage: async (token: string, file: File) => {
+    if (isDemoToken(token)) {
+      // Demo: keep the photo in memory as a data URL instead of uploading it.
+      const imageUrl = await new Promise<string>((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(String(reader.result));
+        reader.onerror = () => reject(new Error("Could not read the image"));
+        reader.readAsDataURL(file);
+      });
+      return { imageUrl };
+    }
     const formData = new FormData();
     formData.append("file", file);
     const res = await fetch(`${BASE}/storage/upload`, {

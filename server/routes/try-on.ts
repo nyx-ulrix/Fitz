@@ -1,14 +1,13 @@
 import type { Context } from "hono";
 import {
-  AGNES_API_KEY,
   AGNES_ENDPOINT,
   AGNES_IMAGE_ENDPOINT,
-  HAS_AGNES_API_KEY,
 } from "../lib/env.js";
+import { agnesKey } from "../lib/aiKeys.js";
 import {
   agnesUnavailableResponse,
   isAgnesTransportFailure,
-  markAgnesUnavailable,
+  agnesKeyMissingResponse,
 } from "../lib/agnesHealth.js";
 import {
   estimateDataUrlBytes,
@@ -81,12 +80,13 @@ function getOutfitReferences(value: unknown): OutfitReference[] {
 }
 
 async function requestGenerationPrompt(
+  apiKey: string,
   content: Record<string, unknown>[],
 ) {
   const visionResponse = await fetch(AGNES_ENDPOINT, {
     method: "POST",
     headers: {
-      Authorization: `Bearer ${AGNES_API_KEY}`,
+      Authorization: `Bearer ${apiKey}`,
       "Content-Type": "application/json",
     },
     body: JSON.stringify({
@@ -120,6 +120,7 @@ async function requestGenerationPrompt(
 }
 
 async function requestGeneratedImage(
+  apiKey: string,
   generationPrompt: string,
   garmentConstraint: string,
 ) {
@@ -133,7 +134,7 @@ ${generationPrompt}`;
   const imageResponse = await fetch(AGNES_IMAGE_ENDPOINT, {
     method: "POST",
     headers: {
-      Authorization: `Bearer ${AGNES_API_KEY}`,
+      Authorization: `Bearer ${apiKey}`,
       "Content-Type": "application/json",
     },
     body: JSON.stringify({
@@ -168,6 +169,7 @@ function validatePersonImage(personImage: string) {
 }
 
 async function runSingleOutfitTryOn(
+  apiKey: string,
   personImage: string,
   garments: GarmentReference[],
   outfitName: string,
@@ -218,9 +220,9 @@ Return only the final image-generation prompt. Do not include headings or stylin
     })),
   ];
 
-  const generationPrompt = await requestGenerationPrompt(content);
+  const generationPrompt = await requestGenerationPrompt(apiKey, content);
   const garmentConstraint = garments.map((g) => g.name).join(", ");
-  const imageUrl = await requestGeneratedImage(generationPrompt, garmentConstraint);
+  const imageUrl = await requestGeneratedImage(apiKey, generationPrompt, garmentConstraint);
 
   return {
     imageUrl,
@@ -229,6 +231,7 @@ Return only the final image-generation prompt. Do not include headings or stylin
 }
 
 async function runComparisonTryOn(
+  apiKey: string,
   personImage: string,
   outfits: OutfitReference[],
 ) {
@@ -274,11 +277,11 @@ Return only the final image-generation prompt.`,
     })),
   ];
 
-  const generationPrompt = await requestGenerationPrompt(content);
+  const generationPrompt = await requestGenerationPrompt(apiKey, content);
   const garmentConstraint = outfits
     .map((outfit) => `${outfit.outfitName}: ${outfit.garments.map((g) => g.name).join(", ")}`)
     .join(" | ");
-  const imageUrl = await requestGeneratedImage(generationPrompt, garmentConstraint);
+  const imageUrl = await requestGeneratedImage(apiKey, generationPrompt, garmentConstraint);
 
   return {
     imageUrl,
@@ -289,13 +292,9 @@ Return only the final image-generation prompt.`,
 
 export async function tryOnRoute(c: Context) {
   try {
-    if (!HAS_AGNES_API_KEY) {
-      return c.json(
-        agnesUnavailableResponse(
-          "Agnes AI is not configured. Try it on cannot run until AGNES_API_KEY is set.",
-        ),
-        503,
-      );
+    const apiKey = agnesKey(c);
+    if (!apiKey) {
+      return c.json(agnesKeyMissingResponse(), 401);
     }
 
     const body: unknown = await c.req.json();
@@ -317,7 +316,7 @@ export async function tryOnRoute(c: Context) {
     );
 
     if (comparisonOutfits.length > 1) {
-      const result = await runComparisonTryOn(personImage, comparisonOutfits);
+      const result = await runComparisonTryOn(apiKey, personImage, comparisonOutfits);
       return c.json(result);
     }
 
@@ -337,6 +336,7 @@ export async function tryOnRoute(c: Context) {
 
     if (comparisonOutfits.length === 1) {
       const result = await runSingleOutfitTryOn(
+        apiKey,
         personImage,
         comparisonOutfits[0].garments,
         comparisonOutfits[0].outfitName,
@@ -351,13 +351,10 @@ export async function tryOnRoute(c: Context) {
       );
     }
 
-    const result = await runSingleOutfitTryOn(personImage, garments, outfitName);
+    const result = await runSingleOutfitTryOn(apiKey, personImage, garments, outfitName);
     return c.json(result);
   } catch (error: unknown) {
     if (isAgnesTransportFailure(error)) {
-      markAgnesUnavailable(
-        error instanceof Error ? error.message : undefined,
-      );
       return c.json(agnesUnavailableResponse(), 503);
     }
     return c.json(

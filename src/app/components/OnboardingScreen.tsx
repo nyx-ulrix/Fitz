@@ -1,4 +1,5 @@
 import { useState, useRef } from "react";
+import { DEMO_EMAIL, DEMO_PASSWORD } from "../lib/demo";
 import { motion, AnimatePresence } from "motion/react";
 import { Camera, ArrowRight, Check, Sparkles, User, Mail, ArrowLeft, RefreshCw, AlertCircle } from "lucide-react";
 import { api } from "../lib/api";
@@ -88,6 +89,22 @@ export function OnboardingScreen({ onComplete }: OnboardingScreenProps) {
     } catch (err: unknown) {
       setAuthError(
         err instanceof Error ? err.message : "Sign in failed. Please try again.",
+      );
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleTryDemo = async () => {
+    if (submitting) return;
+    setSubmitting(true);
+    setAuthError("");
+    try {
+      await signIn(DEMO_EMAIL, DEMO_PASSWORD);
+      onComplete();
+    } catch (err: unknown) {
+      setAuthError(
+        err instanceof Error ? err.message : "Could not open the demo. Please try again.",
       );
     } finally {
       setSubmitting(false);
@@ -227,6 +244,18 @@ export function OnboardingScreen({ onComplete }: OnboardingScreenProps) {
               >
                 Log In
               </button>
+              <button
+                type="button"
+                onClick={() => void handleTryDemo()}
+                disabled={submitting}
+                className="w-full mt-3 py-3 text-sm"
+                style={{ color: "var(--muted-foreground)", fontFamily: "var(--font-body)" }}
+              >
+                Just looking? <span style={{ color: "var(--accent)", fontWeight: 600 }}>{submitting ? "Opening the demo…" : "Try the demo"}</span>
+              </button>
+              {authError && (
+                <p className="mt-2 text-xs text-center" style={{ color: "#e85d87", fontFamily: "var(--font-body)" }}>{authError}</p>
+              )}
             </div>
           </motion.div>
         )}
@@ -307,6 +336,15 @@ export function OnboardingScreen({ onComplete }: OnboardingScreenProps) {
             >
               New here? <span style={{ color: "var(--accent)", fontWeight: 600 }}>Sign up</span>
             </button>
+              <button
+                type="button"
+                onClick={() => void handleTryDemo()}
+                disabled={submitting}
+                className="w-full py-2 text-sm"
+                style={{ color: "var(--muted-foreground)", fontFamily: "var(--font-body)" }}
+              >
+                Just looking? <span style={{ color: "var(--accent)", fontWeight: 600 }}>{submitting ? "Opening the demo…" : "Try the demo"}</span>
+              </button>
           </motion.div>
         )}
 

@@ -1,0 +1,22 @@
+{
+  "name": "fitz",
+  "type": "node",
+  "build": "npm ci && npm run build",
+  "start": "npm start",
+  "port_env": "PORT",
+  "health": "/api/health",
+  "byo_keys": [
+    "gemini",
+    "agnes"
+  ],
+  "env_needed": {
+    "VITE_SUPABASE_URL": "build-time, public: https://<project-ref>.supabase.co",
+    "VITE_SUPABASE_ANON_KEY": "build-time, public: Supabase anon (or publishable) key",
+    "SUPABASE_URL": "runtime, server: same as VITE_SUPABASE_URL",
+    "SUPABASE_ANON_KEY": "runtime, server: same anon key (verifies user tokens)",
+    "SUPABASE_SERVICE_ROLE_KEY": "runtime, server-only SECRET: reads the wardrobe KV table for /api/outfit and /api/wardrobe. Never prefix with VITE_.",
+    "VITE_DEMO_EMAIL": "optional, build-time, public: demo account email (default demo@fitz.example, committed in src/app/lib/demo.ts)",
+    "VITE_DEMO_PASSWORD": "optional, build-time, public: demo account password. Safe to expose: the account is read-only (DB triggers + Edge Function guard)."
+  },
+  "notes": "Gemini and Agnes keys are bring-your-own: visitors paste them under Profile > AI keys (localStorage) and they are sent per request as X-Gemini-Key / X-Agnes-Key. Do not set GEMINI_API_KEY or AGNES_API_KEY; the server ignores them. Auth, profile and wardrobe CRUD go to the Supabase Edge Function make-server-09284421, which is already deployed on the Supabase project and needs nothing from Deployer. A public read-only demo account is reachable from 'Try the demo' on the welcome and log-in screens; visitor edits stay in browser memory."
+}

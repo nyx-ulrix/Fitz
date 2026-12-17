@@ -1,4 +1,5 @@
 import type { Context } from "hono";
+import { geminiKey } from "../lib/aiKeys.js";
 import { GEMINI_MODEL_CLASSIFY } from "../lib/env.js";
 import type {
   GarmentCategory,
@@ -11,7 +12,6 @@ import {
   fetchImageAsInlineData,
   generateGeminiJson,
   geminiConfigError,
-  requireGeminiApiKey,
   resolveGeminiModel,
   type ResponseSchema,
 } from "../lib/gemini.js";
@@ -167,11 +167,8 @@ function validateClassification(
 
 export async function classifyGarmentRoute(c: Context) {
   try {
-    try {
-      requireGeminiApiKey();
-    } catch {
-      return c.json(geminiConfigError(), 500);
-    }
+    const apiKey = geminiKey(c);
+    if (!apiKey) return c.json(geminiConfigError(), 401);
 
     const model = resolveGeminiModel(GEMINI_MODEL_CLASSIFY, "gemini-2.5-flash");
 
@@ -197,6 +194,7 @@ export async function classifyGarmentRoute(c: Context) {
     }
 
     const parsed = await generateGeminiJson({
+      apiKey,
       model,
       systemInstruction: SYSTEM_PROMPT,
       userPrompt: `Classify this garment image${itemName ? ` (hint name: "${itemName}")` : ""}.
