@@ -23,7 +23,7 @@ grant execute on function public.is_demo_user(uuid) to authenticated, service_ro
 -- 1. KV store: a trigger, so it also stops writes made with the service role
 --    (the Edge Function writes through the service role, which bypasses RLS).
 --    Keys: profile:<uid>, wardrobe:<uid>:<id>, outfit:<uid>:<id>,
---    jam-member:<uid>:<jamId>, jam:<jamId> (value.hostId / value.members[].userId).
+--    cart:<uid>, jam-member:<uid>:<jamId>, jam:<jamId> (value.hostId / value.members[].userId).
 create or replace function public.kv_key_belongs_to_demo(k text, v jsonb)
 returns boolean
 language plpgsql
@@ -34,7 +34,7 @@ as $$
 declare
   owner uuid;
 begin
-  if k ~ '^(profile|wardrobe|outfit|jam-member):[0-9a-f-]{36}' then
+  if k ~ '^(profile|wardrobe|outfit|cart|jam-member):[0-9a-f-]{36}' then
     owner := substring(k from '^[a-z-]+:([0-9a-f-]{36})')::uuid;
     return public.is_demo_user(owner);
   end if;

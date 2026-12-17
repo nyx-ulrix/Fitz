@@ -103,8 +103,11 @@ export function OnboardingScreen({ onComplete }: OnboardingScreenProps) {
       await signIn(DEMO_EMAIL, DEMO_PASSWORD);
       onComplete();
     } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : "";
       setAuthError(
-        err instanceof Error ? err.message : "Could not open the demo. Please try again.",
+        /invalid login/i.test(message)
+          ? "The demo isn't set up on this server yet. Please sign up instead."
+          : message || "Could not open the demo. Please try again.",
       );
     } finally {
       setSubmitting(false);

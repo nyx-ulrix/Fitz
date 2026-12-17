@@ -8,7 +8,13 @@
 >
 > **Bring your own key.** Gemini and Agnes AI keys are entered by each visitor in a popup the first time a feature needs one. They live in that browser's localStorage and are sent per request; the server never stores them and has no owner key to fall back on.
 
-<!-- MEDIA -->
+<p align="center">
+  <img src="docs/media/01-welcome.png" width="240" alt="Welcome screen with Sign up, Log in and Try the demo">
+  <img src="docs/media/02-log-in.png" width="240" alt="Log-in screen">
+  <img src="docs/media/08-ai-key-popup.png" width="240" alt="Bring-your-own-key popup asking for an Agnes AI key">
+</p>
+
+Full walkthrough of the signed-in screens (Mix & Match, Dress me, Try it on, Wardrobe, Style Jams): [demo video](https://youtube.com/shorts/G7IjoVkLWKU).
 
 ## Skills demonstrated
 
@@ -212,6 +218,8 @@ Fitz/
 - **Edge Function:** every non-GET request from the demo user gets `403 DEMO_READ_ONLY`.
 - **App:** in demo mode writes never leave the browser. `src/app/lib/demo.ts` keeps them in memory and layers them over the server data, so adding, editing and deleting still work; reloading, closing the tab or pressing **Exit** clears them. A banner says so.
 - AI features in the demo use the same bring-your-own-key popup.
+
+**Setting it up on a Supabase project** (one time): apply `supabase/migrations/20261218000000_read_only_demo_account.sql` (paste it into the SQL editor, or `npx supabase db push`), deploy the Edge Function (`npm run deploy:functions`), create the user through the app's sign-up endpoint, then run `supabase/demo/seed_demo_account.sql` in the SQL editor. The file has the exact commands; it seeds a sample closet, colour profile and a Style Jam, then sets the demo flag last.
 
 To edit the demo data yourself, run `alter table auth.users disable trigger protect_demo_account;` and temporarily drop the `demo` flag in SQL, change what you need, then restore both.
 
