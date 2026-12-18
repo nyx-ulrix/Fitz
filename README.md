@@ -9,12 +9,16 @@
 > **Bring your own key.** Gemini and Agnes AI keys are entered by each visitor in a popup the first time a feature needs one. They live in that browser's localStorage and are sent per request; the server never stores them and has no owner key to fall back on.
 
 <p align="center">
-  <img src="docs/media/01-welcome.png" width="240" alt="Welcome screen with Sign up, Log in and Try the demo">
-  <img src="docs/media/02-log-in.png" width="240" alt="Log-in screen">
-  <img src="docs/media/08-ai-key-popup.png" width="240" alt="Bring-your-own-key popup asking for an Agnes AI key">
+  <img src="docs/media/fitz-demo.gif" width="260" alt="Demo: mix-and-match home, Dress me, and the bring-your-own-key popup">
 </p>
 
-Full walkthrough of the signed-in screens (Mix & Match, Dress me, Try it on, Wardrobe, Style Jams): [demo video](https://youtube.com/shorts/G7IjoVkLWKU).
+Screen recording (43 s, "Try the demo" walkthrough): [docs/media/fitz-demo.mp4](docs/media/fitz-demo.mp4) · Original demo with AI results: [YouTube short](https://youtube.com/shorts/G7IjoVkLWKU)
+
+| Welcome | Mix & match | Dress me | Key popup |
+| --- | --- | --- | --- |
+| <img src="docs/media/01-welcome.png" width="180" alt="Welcome screen"> | <img src="docs/media/04-home-mix-and-match.png" width="180" alt="Home mix-and-match grid with demo banner"> | <img src="docs/media/08-dress-me.png" width="180" alt="Dress me dialog"> | <img src="docs/media/09-ai-key-popup.png" width="180" alt="Bring-your-own-key popup"> |
+| **Wardrobe** | **Wardrobe (Tops)** | **Style Jams** | **Profile → AI keys** |
+| <img src="docs/media/06-wardrobe.png" width="180" alt="Wardrobe sections"> | <img src="docs/media/06b-wardrobe-tops.png" width="180" alt="Tops section open"> | <img src="docs/media/07-style-jams.png" width="180" alt="Style Jams list"> | <img src="docs/media/11-profile-ai-keys.png" width="180" alt="Profile AI keys panel"> |
 
 ## Skills demonstrated
 

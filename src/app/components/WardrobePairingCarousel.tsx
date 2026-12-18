@@ -446,6 +446,16 @@ export function WardrobePairingCarousel({
     () => cached?.locked ?? {},
   );
   const [showDressSheet, setShowDressSheet] = useState(false);
+
+  // Esc closes the Dress me dialog (the AI key popup above it handles Esc first).
+  useEffect(() => {
+    if (!showDressSheet) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setShowDressSheet(false);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [showDressSheet]);
   const [prompt, setPrompt] = useState("");
   const [tryOnLoading, setTryOnLoading] = useState(false);
   const [tryOnError, setTryOnError] = useState<string | null>(null);
