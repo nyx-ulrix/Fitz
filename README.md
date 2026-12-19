@@ -2,7 +2,7 @@
 
 **An AI wardrobe stylist that dresses you from the clothes you already own: personal colour analysis from a photo, a swipeable mix-and-match closet, weather-aware outfit generation and virtual try-on.**
 
-**Live app:** [fitz-bay.vercel.app](https://fitz-bay.vercel.app) · **Demo video:** [YouTube short](https://youtube.com/shorts/G7IjoVkLWKU) · **Docs:** [Architecture](docs/ARCHITECTURE.md) · [API](docs/API.md) · [Guides](docs/GUIDES.md) · [Troubleshooting](docs/TROUBLESHOOTING.md)
+**Live app:** [fitz.liewjiaen.com](https://fitz.liewjiaen.com) · **Demo video:** [YouTube short](https://youtube.com/shorts/G7IjoVkLWKU) · **Docs:** [Architecture](docs/ARCHITECTURE.md) · [API](docs/API.md) · [Guides](docs/GUIDES.md) · [Troubleshooting](docs/TROUBLESHOOTING.md)
 
 > **Try it without signing up:** press **Try the demo** on the welcome screen. It opens a shared, read-only demo closet; anything you change stays in your browser tab and is gone when you leave.
 >
@@ -138,7 +138,7 @@ This separation ensures reliability: non-generative features (wardrobe, browsing
 ### Current status
 
 - Fully functional mobile web application:
-  - **Live:** [https://fitz-bay.vercel.app](https://fitz-bay.vercel.app)
+  - **Live:** [https://fitz.liewjiaen.com](https://fitz.liewjiaen.com) (self-hosted on Deployer; the Vercel deployment at fitz-bay.vercel.app still runs)
   - **Demo:** [https://youtube.com/shorts/G7IjoVkLWKU](https://youtube.com/shorts/G7IjoVkLWKU)
 - Core features implemented:
   - Authentication and onboarding.
