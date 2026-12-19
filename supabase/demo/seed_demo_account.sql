@@ -33,7 +33,7 @@ begin
 
   for item in
     select * from (values
-      ('Grey basic tee',            '',              'tops',    'Grey',      'All seasons',     'Women/Top-Select/Basic Short Tee - L _ Grey.jpg'),
+      ('White & blue raglan tee',   '',              'tops',    'White',     'All seasons',     'Women/Top-Select/Basic Short Tee - L _ Grey.jpg'),
       ('Box-cut pocket tee',        'Everlane',      'tops',    'Blue',      'Spring / Summer', 'Women/Top-Select/Everlane Box-Cut Tshirt, Essential Cotton _ Pocket, Imperial Blue, Size Small.jpg'),
       ('Striped knit sweater',      'Roberto Collina','tops',   'White',     'Autumn / Winter', 'Women/Top-Select/Roberto Collina striped sweater - White.jpg'),
       ('Striped poplin shirt',      '',              'tops',    'Blue',      'All seasons',     'Women/Top-Select/Zingj New Multi-Color Loose Casual Version Of Poplin Long-Sleeved Shirt Blue Stripes-M.jpg'),
