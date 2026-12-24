@@ -42,10 +42,19 @@ Bearer + `X-Agnes-Key`. Body:
   "appearanceAnalysis": { "undertone": "warm" }
 }
 ```
-Returns `{ outfits: [{ name, ownedItemIds[], reason, occasionFit, weatherFit, styleNotes }] }`. Item ids are checked against the user's wardrobe and every outfit must contain a top and a bottom; `422` if the wardrobe cannot make one.
+Returns `{ outfits: [{ name, ownedItemIds[], reason, occasionFit, weatherFit, styleNotes }] }`. Item ids are checked against the user's wardrobe. Every outfit has a top and a bottom, or a dress. `reason` and the fit ratings come from the model.
+
+| Status | Meaning |
+| --- | --- |
+| `400` | `occasion`, `weather` or `stylePreference` missing |
+| `401` | No Agnes key, or no valid session |
+| `422` | Empty wardrobe, or no complete outfit possible |
+| `500` | The reply had no `outfits` list, or a server error |
+| `502` | Agnes returned an error or unreadable text |
+| `504` | Agnes took longer than 50 seconds |
 
 ### `POST /api/try-on`
-`X-Agnes-Key`. Body `{ personImage: dataUrl, garments: [{name, imageUrl}], outfitName? }` (max 4 garments) or `{ personImage, outfits: [{outfitName, garments}] }` for a side-by-side comparison (max 3 outfits x 3 garments). Returns `{ imageUrl, note, outfitNames? }`.
+`X-Agnes-Key`. Body `{ personImage: dataUrl, garments: [{name, imageUrl}], outfitName? }` (max 4 garments) or `{ personImage, outfits: [{outfitName, garments}] }` for a side-by-side comparison (max 3 outfits x 3 garments). Returns `{ imageUrl, note, outfitNames? }`. `503 AGNES_UNAVAILABLE` if Agnes can't be reached. No session is needed.
 
 ### `GET /api/agnes-status?force=1`
 Probes Agnes with the visitor's key; cached 60 s per key. `200` when available, `503` otherwise, body `{ available, configured, code: "ok"|"not_configured"|"unreachable"|"unavailable"|"auth", message, checkedAt }`.
@@ -53,4 +62,6 @@ Probes Agnes with the visitor's key; cached 60 s per key. `200` when available, 
 ## Supabase Edge Function (`/functions/v1/make-server-09284421`)
 
 Called directly from the browser (`src/app/lib/api.ts`) with the user's JWT:
-`POST /auth/signup`, `/auth/signin`, `/auth/bootstrap`, `GET|PUT /profile`, `GET|POST /wardrobe`, `PUT|DELETE /wardrobe/:id`, `GET|POST /outfits`, `PUT /outfits/:id/like`, `GET|POST /jams`, `POST /jams/join`, `PUT|DELETE /jams/:id`, `POST /storage/upload`.
+`GET /health`, `POST /auth/signup`, `/auth/signin`, `/auth/bootstrap`, `GET|PUT /profile`, `GET|POST /wardrobe`, `PUT|DELETE /wardrobe/:id`, `GET|POST /outfits`, `PUT /outfits/:id/like`, `GET|POST /jams`, `POST /jams/join`, `PUT|DELETE /jams/:id`, `POST /storage/upload`.
+
+Any request other than `GET` from the demo account gets `403` with `DEMO_READ_ONLY`. The current app doesn't call the `/outfits` routes.

@@ -2,8 +2,10 @@
 
 Fitz is a React single-page app with two back ends:
 
-- **Hono API** (`server/`) for everything that calls an AI model or the weather service. It runs as one Vercel serverless function (`api/[[...route]].ts`) or as a plain Node process (`server/index.ts`, which also serves the built SPA from `dist/` on Deployer).
+- **Hono API** (`server/`) for everything that calls an AI model or the weather service. The live app runs it as a plain Node process (`server/index.ts`), which also serves the built site from `dist/`. It can also run as one Vercel function (`api/[[...route]].ts`).
 - **Supabase** for auth, profile, wardrobe, outfits and Style Jams, through the Edge Function `make-server-09284421` and Supabase Storage (`Clothes` bucket).
+
+For the algorithms read [Implementation](IMPLEMENTATION.md). For the reasons read [Decisions](DECISIONS.md).
 
 ```mermaid
 flowchart LR
@@ -58,9 +60,11 @@ sequenceDiagram
   A->>S: read wardrobe:<userId>* from KV (service role)
   A->>G: chat completion with slimmed wardrobe + weather + colour profile
   G-->>A: JSON outfits (item ids)
-  A->>A: validate ids exist, enforce top+bottom, keep must-wear items
+  A->>A: drop unknown ids, complete top and bottom, apply locked items
   A-->>U: { outfits: [...] }
 ```
+
+If the reply can't be repaired into a complete outfit, the API builds simple outfits without AI. See [Outfit generation](IMPLEMENTATION.md#outfit-generation).
 
 ## Keys and secrets
 
@@ -87,6 +91,15 @@ flowchart LR
 
 The demo user is identified by `app_metadata.demo = true` in its JWT and in `auth.users`. Three independent guards keep the shared data unchanged: the client never sends demo writes, the Edge Function rejects them, and database triggers/RLS reject them (`supabase/migrations/20261218000000_read_only_demo_account.sql`).
 
+## Failure behaviour
+
+| Failure | What the user sees |
+| --- | --- |
+| Agnes down or key rejected | A banner on Home; **Dress me** and **Try it on** are disabled |
+| Gemini fails while moving an item | The section the user chose is saved |
+| Open-Meteo down | An estimate of 30 °C, marked as a fallback |
+| Supabase down | Sign-in and the wardrobe stop working. There is no offline mode |
+
 ## Folder map
 
 ```text
@@ -103,6 +116,6 @@ src/app/lib/demo.ts        Demo detection + in-memory write overlay
 src/app/lib/fitzApi.ts     Client for the Hono API
 src/app/lib/api.ts         Client for the Supabase Edge Function
 src/app/components/        Screens and the AiKeysPanel
-supabase/                  Migrations, Edge Functions, seed
+supabase/                  Migrations, Edge Function, demo seed
 deploy/deployer.json       Manifest for the self-hosted Deployer
 ```

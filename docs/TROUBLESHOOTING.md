@@ -9,6 +9,9 @@
 | Home banner "Agnes AI is down" | Agnes timed out or returned 5xx/429. Press **Check again** later; the rest of the app keeps working. |
 | "Model ... is not allowed" (400) | `GEMINI_MODEL_*` must be `gemini-2.5-flash` or `gemini-2.5-flash-lite`. |
 | "Garment image must be a data URL or come from this app's storage" | `classify-garment` only fetches images from your own Supabase host; re-upload the item through Wardrobe. |
+| Dress me returns 502 or 504 | Agnes answered with an error (502) or took over 50 seconds (504). Try again. |
+| "A valid uploaded person image is required" on Try it on | You changed your photo in Profile. Try-on needs the photo as uploaded data, not a link. This is a [known limitation](IMPLEMENTATION.md#known-limitations). |
+| The first visit to the live site shows 503 | Reload the page. The first request can fail while later ones work. |
 | Outfit returns 422 "Could not build complete outfits" | The wardrobe needs at least one top and one bottom. |
 | `/api/wardrobe` or `/api/outfit` returns 500 "Server configuration error" | `SUPABASE_SERVICE_ROLE_KEY` missing on the server. |
 | Blank screen / "Missing VITE_SUPABASE_URL" | `VITE_*` vars were not set at build time. Set them and rebuild. |
@@ -25,4 +28,4 @@
 
 **Does it work without keys?** Yes for wardrobe management, Mix & Match, weather and Style Jams.
 
-**Why is the Supabase anon key in the repo?** `utils/supabase/info.tsx` holds the public anon key, which is meant to ship to browsers; data is protected by row-level security and the Edge Function. The service role key is never committed or bundled.
+**Why is the Supabase anon key in the repo?** `utils/supabase/info.tsx` holds the public anon key, which is meant to ship to browsers; data is protected by row-level security and the Edge Function. Garment photos are the exception: their bucket is public to anyone with the link. The service role key is never committed or bundled.
